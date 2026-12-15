@@ -13,6 +13,9 @@ out/
 Thumbs.db
 .DS_Store
 
+# Local planning notes
+OPTIMIZATION_PLAN.md
+
 # Raw high-volume benchmark dumps & verification screenshots (keep FINAL_REPORT.md + summary_all.json)
 benchmarks/raw/
 benchmarks/v2_raw/
