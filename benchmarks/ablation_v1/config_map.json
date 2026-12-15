@@ -1,0 +1,374 @@
+[
+    {
+        "config":  "vanilla_fapi",
+        "label":  "Vanilla + Fabric API",
+        "ref":  "vanilla_fapi",
+        "mode":  "ref"
+    },
+    {
+        "config":  "full_stack",
+        "label":  "Full Installed Stack (20 JARs)",
+        "ref":  "full_stack",
+        "mode":  "ref"
+    },
+    {
+        "config":  "vanilla_fapi_sodium",
+        "label":  "Vanilla + Fabric API + Sodium",
+        "ref":  "vanilla_fapi_sodium",
+        "mode":  "ref"
+    },
+    {
+        "config":  "full_minus_sodium_group",
+        "label":  "Full - {Sodium,Iris,SodExtra,RSO}",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_sodium_addons",
+        "label":  "Full - {Iris,SodExtra,RSO}",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_iris",
+        "label":  "Full - Iris",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_sodium_extra",
+        "label":  "Full - Sodium Extra",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_rso",
+        "label":  "Full - Reese\u0027s Sodium Options",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_ijwfps",
+        "label":  "Full - IJWFPS",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_lithium",
+        "label":  "Full - Lithium",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_immediatelyfast",
+        "label":  "Full - ImmediatelyFast",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_entityculling",
+        "label":  "Full - EntityCulling",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_moreculling",
+        "label":  "Full - MoreCulling",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_cullleaves",
+        "label":  "Full - CullLeaves",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_modernfix",
+        "label":  "Full - ModernFix",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_ferritecore",
+        "label":  "Full - FerriteCore",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_badoptimizations",
+        "label":  "Full - BadOptimizations",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_ixeris",
+        "label":  "Full - Ixeris",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_krypton",
+        "label":  "Full - Krypton",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "full_minus_dynamic_fps",
+        "label":  "Full - Dynamic FPS",
+        "ref":  "full_stack",
+        "mode":  "remove_one"
+    },
+    {
+        "config":  "add_sodium",
+        "label":  "+ Sodium",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_iris",
+        "label":  "+ Iris (on Vanilla+Sodium)",
+        "ref":  "vanilla_fapi_sodium",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_sodium_extra",
+        "label":  "+ Sodium Extra (on Vanilla+Sodium)",
+        "ref":  "vanilla_fapi_sodium",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_rso",
+        "label":  "+ RSO (on Vanilla+Sodium)",
+        "ref":  "vanilla_fapi_sodium",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_ijwfps",
+        "label":  "+ IJWFPS",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_lithium",
+        "label":  "+ Lithium",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_immediatelyfast",
+        "label":  "+ ImmediatelyFast",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_entityculling",
+        "label":  "+ EntityCulling",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_moreculling",
+        "label":  "+ MoreCulling (+ClothConfig)",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_cullleaves",
+        "label":  "+ CullLeaves",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_modernfix",
+        "label":  "+ ModernFix",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_ferritecore",
+        "label":  "+ FerriteCore",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_badoptimizations",
+        "label":  "+ BadOptimizations",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_ixeris",
+        "label":  "+ Ixeris",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_krypton",
+        "label":  "+ Krypton",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "add_dynamic_fps",
+        "label":  "+ Dynamic FPS",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "best_installed",
+        "label":  "Best Installed Stack (FAPI+Sodium+IJWFPS+CullLeaves+ModernFix+Lithium)",
+        "ref":  "best_installed",
+        "mode":  "ref"
+    },
+    {
+        "config":  "cand_add_c2me",
+        "label":  "+ C2ME (New 0.4.2-alpha.0.159)",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_best_c2me",
+        "label":  "Best + C2ME",
+        "ref":  "best_installed",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_add_scalablelux",
+        "label":  "+ ScalableLux (New 0.3.0-alpha.0.10)",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_best_scalablelux",
+        "label":  "Best + ScalableLux",
+        "ref":  "best_installed",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_add_vmp",
+        "label":  "+ VMP (New 0.2.0+beta.7.239)",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_best_vmp",
+        "label":  "Best + VMP",
+        "ref":  "best_installed",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_add_moonrise",
+        "label":  "+ Moonrise (New 1.3.0)",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_best_moonrise",
+        "label":  "Best + Moonrise",
+        "ref":  "best_installed",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_add_servercore",
+        "label":  "+ ServerCore (New 1.6.0)",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_best_servercore",
+        "label":  "Best + ServerCore",
+        "ref":  "best_installed",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_add_bbe",
+        "label":  "+ Better Block Entities (on Vanilla+Sodium)",
+        "ref":  "vanilla_fapi_sodium",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_best_bbe",
+        "label":  "Best Final Stack (Best Installed + BBE 1.4.1)",
+        "ref":  "cand_best_bbe",
+        "mode":  "ref"
+    },
+    {
+        "config":  "cand_add_obe",
+        "label":  "+ Optimized Block Entities (OBE 1.2.17)",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_best_obe",
+        "label":  "Best + OBE",
+        "ref":  "best_installed",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_add_asyncparticles",
+        "label":  "+ AsyncParticles (New 26.4.2.0)",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_best_asyncparticles",
+        "label":  "Best + AsyncParticles",
+        "ref":  "best_installed",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_add_particle_core",
+        "label":  "+ Particle Core (+FLK+Fzzy)",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_best_particle_core",
+        "label":  "Best + Particle Core",
+        "ref":  "best_installed",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_add_sodiumleafculling",
+        "label":  "+ Sodium Leaf Culling (on Vanilla+Sodium)",
+        "ref":  "vanilla_fapi_sodium",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_best_swap_sodiumleafculling",
+        "label":  "Best (CullLeaves -\u003e SodiumLeafCulling)",
+        "ref":  "best_installed",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_add_cullfewerleaves",
+        "label":  "+ Cull Fewer Leaves (on Vanilla+Sodium)",
+        "ref":  "vanilla_fapi_sodium",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_best_swap_cullfewerleaves",
+        "label":  "Best (CullLeaves -\u003e CullFewerLeaves)",
+        "ref":  "best_installed",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_add_alternate_current",
+        "label":  "+ Alternate Current (non-vanilla dust order)",
+        "ref":  "vanilla_fapi",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "cand_best_alternate_current",
+        "label":  "Best + Alternate Current (non-vanilla dust order)",
+        "ref":  "best_installed",
+        "mode":  "add_one"
+    },
+    {
+        "config":  "best_final_minus_ijwfps",
+        "label":  "Best Final Stack - IJWFPS",
+        "ref":  "cand_best_bbe",
+        "mode":  "remove_one"
+    }
+]

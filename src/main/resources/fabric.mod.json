@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "ijwfps",
+  "version": "${version}",
+  "name": "I Just Want FPS (IJWFPS)",
+  "description": "Zero-configuration Fabric optimization mod for Minecraft 26.4 targeting RenderPearl Vulkan command submission, Sodium chunk meshing and Iris-bypass interop, particle lighting caches, worldgen noise, and tick allocation hotspots with strict 1:1 vanilla parity.",
+  "authors": [
+    "hihumanzone"
+  ],
+  "contact": {
+    "homepage": "https://github.com/hihumanzone/ijwfps",
+    "sources": "https://github.com/hihumanzone/ijwfps",
+    "issues": "https://github.com/hihumanzone/ijwfps/issues"
+  },
+  "license": "MIT",
+  "icon": "assets/ijwfps/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.ijwfps.IjwfpsMod"
+    ],
+    "client": [
+      "com.ijwfps.IjwfpsClientMod"
+    ]
+  },
+  "accessWidener": "ijwfps.accesswidener",
+  "mixins": [
+    "ijwfps.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}-",
+    "java": ">=25"
+  },
+  "breaks": {
+    "moonrise": "*",
+    "particle_core": "*"
+  }
+}

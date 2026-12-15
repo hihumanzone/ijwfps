@@ -1,0 +1,81 @@
+package com.ijwfps.core.vulkan;
+
+import java.util.Arrays;
+
+/**
+ * Lock-free-read sequence bus recording closed {@code VkImageView} handles so every
+ * {@link FramebufferCache} across all {@code VulkanCommandEncoder} instances invalidates stale
+ * {@code VkFramebuffer} entries safely before reuse without acquiring or creating encoders on close().
+ */
+public final class FramebufferInvalidationBus {
+    public static final int RING_CAPACITY = 256;
+    private static final int RING_MASK = RING_CAPACITY - 1;
+
+    private final long[] views = new long[RING_CAPACITY];
+    private volatile long sequence;
+
+    private FramebufferInvalidationBus() {}
+
+    public static final FramebufferInvalidationBus INSTANCE = new FramebufferInvalidationBus();
+
+    /**
+     * Publishes a closed {@code VkImageView} handle. Safe to call from any thread.
+     */
+    public synchronized void publishClosedView(long vkImageView) {
+        if (vkImageView == 0L) {
+            return;
+        }
+        long next = this.sequence + 1L;
+        this.views[(int) (next & RING_MASK)] = vkImageView;
+        this.sequence = next;
+    }
+
+    /**
+     * Current monotonic invalidation sequence number. Single volatile read on fast path.
+     */
+    public long currentSequence() {
+        return this.sequence;
+    }
+
+    /**
+     * Synchronizes a single-threaded {@link FramebufferCache} from {@code seenSeq} up to the latest
+     * published sequence, returning the updated sequence number.
+     */
+    public long drainInto(long seenSeq, FramebufferCache cache) {
+        long head = this.sequence;
+        if (head == seenSeq) {
+            return seenSeq;
+        }
+        long delta = head - seenSeq;
+        if (delta <= 0L || delta > RING_CAPACITY) {
+            // Ring wrapped or reset; safely evict all cached framebuffers for deferred destroy
+            cache.clearDeferred();
+            return head;
+        }
+        long[] snapshot = new long[(int) delta];
+        synchronized (this) {
+            long latest = this.sequence;
+            if (latest - seenSeq > RING_CAPACITY) {
+                cache.clearDeferred();
+                return latest;
+            }
+            head = latest;
+            int count = (int) (latest - seenSeq);
+            for (int i = 0; i < count; i++) {
+                snapshot[i] = this.views[(int) ((seenSeq + 1L + i) & RING_MASK)];
+            }
+        }
+        for (long view : snapshot) {
+            cache.invalidateView(view);
+        }
+        return head;
+    }
+
+    /**
+     * Clears sequence state (unit tests only).
+     */
+    public synchronized void resetForTest() {
+        Arrays.fill(this.views, 0L);
+        this.sequence = 0L;
+    }
+}

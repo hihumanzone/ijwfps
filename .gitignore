@@ -1,0 +1,26 @@
+# Gradle & build artifacts
+.gradle/
+build/
+logs/
+out/
+
+# IDE & OS metadata
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+Thumbs.db
+.DS_Store
+
+# Raw high-volume benchmark dumps & verification screenshots (keep FINAL_REPORT.md + summary_all.json)
+benchmarks/raw/
+benchmarks/v2_raw/
+benchmarks/discarded/
+benchmarks/ablation_v1/raw/
+benchmarks/ablation_v1/frames/
+benchmarks/ablation_v1/discarded/
+benchmarks/ablation_v1/parity_shots/
+benchmarks/ablation_v1/summary_partial.json
+*.jfr
+*.hprof
