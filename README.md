@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="assets/logo.png" alt="IJWFPS Logo" width="160" />
+  <img src="assets/banner.png" alt="IJWFPS Banner" width="720" />
+</p>
+
+<p align="center">
+  <img src="assets/logo.png" alt="IJWFPS Icon" width="128" height="128" />
 </p>
 
 <h1 align="center">I Just Want FPS (IJWFPS)</h1>
@@ -85,3 +89,9 @@ Built JARs are written to `build/libs/`, and `.\gradlew.bat test` runs `43` JUni
 ## License
 
 Licensed under the **MIT License** — see [`LICENSE`](LICENSE).
+
+---
+
+<p align="center">
+  <img src="assets/banner.png" alt="IJWFPS Banner" width="720" />
+</p>
