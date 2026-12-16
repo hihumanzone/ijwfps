@@ -1,14 +1,18 @@
 package com.ijwfps.mixin.vulkan;
 
 import com.ijwfps.core.vulkan.TransientUploadSorter;
+import com.ijwfps.core.vulkan.VulkanEncoderAccess;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.buffers.TransientMemory;
 import com.mojang.renderpearl.backend.util.TransientBlockAllocator;
+import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanTransientMemory;
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
 import java.nio.ByteBuffer;
 import java.util.List;
 import org.lwjgl.system.MemoryUtil;
+import org.lwjgl.vulkan.VK12;
+import org.lwjgl.vulkan.VkCommandBuffer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -16,17 +20,43 @@ import org.spongepowered.asm.mixin.Shadow;
 
 /**
  * Replaces {@code IntStream.range().boxed()} + comparator sorting in {@code VulkanTransientMemory.multiUpload}
- * with a primitive index sort and swap-with-last removal loop.
+ * with a primitive index sort and swaps {@code endSubmit()}'s blanket {@code ALL_COMMANDS} barrier +
+ * {@code MemoryStack.stackPush()} for direct encoder scratch barrier emission.
  */
 @Mixin(VulkanTransientMemory.class)
 public abstract class VulkanTransientMemoryMixin {
     @Shadow
     @Final
-    private TransientBlockAllocator stagingBlockAllocator;
+    private VulkanCommandEncoder encoder;
 
     @Shadow
     @Final
-    private TransientBlockAllocator gpuMappedBlockAllocator;
+    private boolean useDeviceMemoryForMappedGpuStaging;
+
+    @Shadow
+    @Final
+    private TransientBlockAllocator<?> cpuBlockAllocator;
+
+    @Shadow
+    @Final
+    private TransientBlockAllocator<?> stagingBlockAllocator;
+
+    @Shadow
+    @Final
+    private TransientBlockAllocator<?> gpuBlockAllocator;
+
+    @Shadow
+    @Final
+    private TransientBlockAllocator<?> gpuMappedBlockAllocator;
+
+    @Shadow
+    private long submitIndex;
+
+    @Shadow
+    private boolean anyCommandRecorded;
+
+    @Shadow
+    private VkCommandBuffer commandBuffer;
 
     /**
      * @author IJWFPS
@@ -81,5 +111,27 @@ public abstract class VulkanTransientMemoryMixin {
             }
         }
         return results;
+    }
+
+    /**
+     * @author IJWFPS
+     * @reason Eliminate MemoryStack.stackPush() and narrow ALL_COMMANDS dst stage at submit end.
+     */
+    @Overwrite
+    public void endSubmit() {
+        this.cpuBlockAllocator.rotate().run();
+        this.encoder.queueForDestroy(this.stagingBlockAllocator.rotate()::run);
+        if (this.useDeviceMemoryForMappedGpuStaging) {
+            this.encoder.queueForDestroy(this.gpuBlockAllocator.rotate()::run);
+        } else {
+            this.gpuBlockAllocator.rotate().run();
+        }
+        this.gpuMappedBlockAllocator.rotate();
+        if (this.anyCommandRecorded) {
+            ((VulkanEncoderAccess) this.encoder).ijwfps$emitTransientBufferBarrier(this.commandBuffer);
+        }
+        VK12.vkEndCommandBuffer(this.commandBuffer);
+        this.commandBuffer = null;
+        this.submitIndex++;
     }
 }

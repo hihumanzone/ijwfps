@@ -64,6 +64,11 @@ public abstract class VulkanGpuBufferDirectMixin extends VulkanGpuBuffer
     }
 
     @Override
+    public long ijwfps$ensurePersistentAddress() {
+        return this.ijwfps$ensurePersistentMapped();
+    }
+
+    @Override
     public synchronized void ijwfps$decrementMappingRefCount() {
         this.mappingRefCount--;
     }

@@ -5,4 +5,6 @@ package com.ijwfps.core.vulkan;
  */
 public interface PersistentMappingHolder {
     long ijwfps$persistentAddress();
+
+    long ijwfps$ensurePersistentAddress();
 }

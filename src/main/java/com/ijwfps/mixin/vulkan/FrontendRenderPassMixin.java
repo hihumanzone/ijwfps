@@ -1,5 +1,6 @@
 package com.ijwfps.mixin.vulkan;
 
+import com.ijwfps.core.vulkan.IjwfpsUniformMapPool;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 import com.mojang.renderpearl.api.textures.GpuSampler;
@@ -48,6 +49,20 @@ public abstract class FrontendRenderPassMixin {
 
     @Shadow
     public abstract RenderPassLayout.Subpass activeSubpass();
+
+    @org.spongepowered.asm.mixin.injection.Redirect(
+            method = "<init>",
+            at = @org.spongepowered.asm.mixin.injection.At(value = "NEW", target = "()Ljava/util/HashMap;", remap = false))
+    private HashMap<String, Object> ijwfps$acquirePooledUniformMap() {
+        return IjwfpsUniformMapPool.acquire();
+    }
+
+    @org.spongepowered.asm.mixin.injection.Inject(
+            method = "close",
+            at = @org.spongepowered.asm.mixin.injection.At("RETURN"))
+    private void ijwfps$releasePooledUniformMap(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        IjwfpsUniformMapPool.release(this.uniforms);
+    }
 
     /**
      * @author IJWFPS

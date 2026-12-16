@@ -10,12 +10,17 @@ import net.minecraft.world.level.chunk.Strategy;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Exposes uniform single-value detection and sequential X-row sub-box unpacking on
- * {@link PalettedContainer} without modifying {@code acquire}/{@code release} locking semantics
- * (preserving full compatibility with Lithium's {@code no_locking/PalettedContainerMixin}).
+ * Specializes {@link PalettedContainer#get(int, int, int)} with cached shift indexing ({@code bitsPerAxis})
+ * and a fast single-value {@link ZeroBitStorage} check, plus uniform detection and sequential sub-box
+ * unpacking without altering Lithium locking semantics.
  */
 @Mixin(PalettedContainer.class)
 public abstract class PalettedContainerFastMixin<T> implements IjwfpsPalettedContainerAccess<T> {
@@ -25,6 +30,51 @@ public abstract class PalettedContainerFastMixin<T> implements IjwfpsPalettedCon
     @Shadow
     @Final
     private Strategy<T> strategy;
+
+    @Unique
+    private int ijwfps$bitsPerAxis;
+
+    @Inject(method = "<init>*", at = @At("RETURN"))
+    private void ijwfps$cacheBitsPerAxis(CallbackInfo ci) {
+        this.ijwfps$bitsPerAxis = this.strategy.bitsPerAxis;
+    }
+
+    /**
+     * @author IJWFPS
+     * @reason Inline shift index computation and bypass virtual ZeroBitStorage dispatch on get(x, y, z).
+     */
+    @Overwrite
+    public T get(int x, int y, int z) {
+        int bpa = this.ijwfps$bitsPerAxis;
+        int index;
+        if (bpa == 4) {
+            index = (y << 8) | (z << 4) | x;
+        } else if (bpa == 2) {
+            index = (y << 4) | (z << 2) | x;
+        } else {
+            index = ((y << bpa) | z) << bpa | x;
+        }
+        PalettedContainer.Data<T> current = this.data;
+        BitStorage storage = current.storage();
+        if (storage instanceof ZeroBitStorage) {
+            return current.palette().valueFor(0);
+        }
+        return current.palette().valueFor(storage.get(index));
+    }
+
+    /**
+     * @author IJWFPS
+     * @reason Fast ZeroBitStorage check before BitStorage.get(index).
+     */
+    @Overwrite
+    protected T get(int index) {
+        PalettedContainer.Data<T> current = this.data;
+        BitStorage storage = current.storage();
+        if (storage instanceof ZeroBitStorage) {
+            return current.palette().valueFor(0);
+        }
+        return current.palette().valueFor(storage.get(index));
+    }
 
     @Override
     public @Nullable T ijwfps$tryGetSingleValue() {

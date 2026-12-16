@@ -8,11 +8,9 @@ import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Unrolls the 8-corner Voronoi zoom in {@link BiomeManager#getBiome(int, int, int)}
@@ -23,8 +21,12 @@ public abstract class BiomeManagerMixin {
     @Shadow @Final private NoiseBiomeResolver noiseBiomeSource;
     @Shadow @Final private long biomeZoomSeed;
 
-    @Inject(method = "getBiome", at = @At("HEAD"), cancellable = true)
-    private void ijwfps$getBiomeFast(int x, int y, int z, CallbackInfoReturnable<Holder<Biome>> cir) {
+    /**
+     * @author IJWFPS
+     * @reason Eliminate per-call CallbackInfoReturnable allocation in unrolled Voronoi biome zoom.
+     */
+    @Overwrite
+    public Holder<Biome> getBiome(int x, int y, int z) {
         int shiftedX = x - 2;
         int shiftedY = y - 2;
         int shiftedZ = z - 2;
@@ -69,7 +71,7 @@ public abstract class BiomeManagerMixin {
         int outX = (bestIdx & 4) == 0 ? qx : qx + 1;
         int outY = (bestIdx & 2) == 0 ? qy : qy + 1;
         int outZ = (bestIdx & 1) == 0 ? qz : qz + 1;
-        cir.setReturnValue(this.noiseBiomeSource.getNoiseBiome(outX, outY, outZ));
+        return this.noiseBiomeSource.getNoiseBiome(outX, outY, outZ);
     }
 
     @Unique

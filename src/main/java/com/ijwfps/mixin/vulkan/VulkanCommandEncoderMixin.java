@@ -3,15 +3,20 @@ package com.ijwfps.mixin.vulkan;
 import com.ijwfps.core.vulkan.DescriptorScratch;
 import com.ijwfps.core.vulkan.FrameDescriptorCache;
 import com.ijwfps.core.vulkan.FramebufferCache;
+import com.ijwfps.core.vulkan.IjwfpsVulkanBarriers;
 import com.ijwfps.core.vulkan.VulkanEncoderAccess;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
 import com.mojang.renderpearl.backend.api.RenderPassBackend;
 import com.mojang.renderpearl.backend.vulkan.Destroyable;
 import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
+import com.mojang.renderpearl.backend.vulkan.VulkanGpuBuffer;
 import java.nio.LongBuffer;
+import org.lwjgl.vulkan.KHRSynchronization2;
 import org.lwjgl.vulkan.VK12;
 import org.lwjgl.vulkan.VkAllocationCallbacks;
+import org.lwjgl.vulkan.VkCommandBuffer;
 import org.lwjgl.vulkan.VkDevice;
 import org.lwjgl.vulkan.VkFramebufferCreateInfo;
 import org.spongepowered.asm.mixin.Final;
@@ -39,6 +44,9 @@ public abstract class VulkanCommandEncoderMixin implements VulkanEncoderAccess {
 
     @Shadow
     abstract long allocateDescriptorSet(long layout);
+
+    @Shadow
+    protected abstract VkCommandBuffer commandBuffer();
 
     @Unique
     private FramebufferCache ijwfps$fbCache;
@@ -91,6 +99,41 @@ public abstract class VulkanCommandEncoderMixin implements VulkanEncoderAccess {
     @Override
     public VkDevice ijwfps$vkDevice() {
         return this.device.vkDevice();
+    }
+
+    @Override
+    public void ijwfps$copyToBufferNoBarrier(
+            GpuBuffer source, long sourceOffset, GpuBuffer target, long targetOffset, long length) {
+        DescriptorScratch scratch = this.ijwfps$scratch();
+        VK12.vkCmdCopyBuffer(
+                this.commandBuffer(),
+                ((VulkanGpuBuffer) source).vkBuffer(),
+                ((VulkanGpuBuffer) target).vkBuffer(),
+                scratch.bufferCopy(sourceOffset, targetOffset, length));
+    }
+
+    @Override
+    public void ijwfps$emitBufferBarrier() {
+        DescriptorScratch scratch = this.ijwfps$scratch();
+        KHRSynchronization2.vkCmdPipelineBarrier2KHR(
+                this.commandBuffer(),
+                scratch.barrierDependency(
+                        IjwfpsVulkanBarriers.TRANSFER_SRC_STAGE,
+                        IjwfpsVulkanBarriers.TRANSFER_SRC_ACCESS,
+                        IjwfpsVulkanBarriers.BUFFER_DST_STAGE,
+                        IjwfpsVulkanBarriers.BUFFER_DST_ACCESS));
+    }
+
+    @Override
+    public void ijwfps$emitTransientBufferBarrier(VkCommandBuffer transientCmd) {
+        DescriptorScratch scratch = this.ijwfps$scratch();
+        KHRSynchronization2.vkCmdPipelineBarrier2KHR(
+                transientCmd,
+                scratch.barrierDependency(
+                        IjwfpsVulkanBarriers.TRANSFER_SRC_STAGE,
+                        IjwfpsVulkanBarriers.TRANSFER_SRC_ACCESS,
+                        IjwfpsVulkanBarriers.BUFFER_DST_STAGE,
+                        IjwfpsVulkanBarriers.BUFFER_DST_ACCESS));
     }
 
     @Inject(method = "createRenderPass", at = {@At("HEAD"), @At("RETURN")})

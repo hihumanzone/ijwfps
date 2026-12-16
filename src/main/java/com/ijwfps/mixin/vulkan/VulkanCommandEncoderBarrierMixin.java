@@ -1,6 +1,7 @@
 package com.ijwfps.mixin.vulkan;
 
 import com.ijwfps.core.vulkan.DescriptorScratch;
+import com.ijwfps.core.vulkan.IjwfpsVulkanBarriers;
 import com.ijwfps.core.vulkan.VulkanEncoderAccess;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -16,41 +17,13 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
  * Narrows RenderPearl's blanket {@code ALL_COMMANDS -> ALL_COMMANDS} pipeline barriers to exact
- * producer stages and access masks using reusable off-heap {@code VkDependencyInfo} structs.
+ * producer and consumer stages/access masks using reusable off-heap {@code VkDependencyInfo} structs.
  * Priority 1100 ensures Iris's {@code submitRenderPass} {@code WrapOperation} executes outside ours.
  */
 @Mixin(value = VulkanCommandEncoder.class, priority = 1100)
 public abstract class VulkanCommandEncoderBarrierMixin {
     @Shadow
     protected abstract VkCommandBuffer commandBuffer();
-
-    @Unique
-    private static final long TRANSFER_STAGE = KHRSynchronization2.VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR;
-
-    @Unique
-    private static final long TRANSFER_WRITE_ACCESS = KHRSynchronization2.VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR;
-
-    @Unique
-    private static final long RENDER_PASS_SRC_STAGES =
-            KHRSynchronization2.VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT_KHR
-                    | KHRSynchronization2.VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT_KHR
-                    | KHRSynchronization2.VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT_KHR
-                    | KHRSynchronization2.VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT_KHR
-                    | KHRSynchronization2.VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT_KHR;
-
-    @Unique
-    private static final long RENDER_PASS_SRC_ACCESS =
-            KHRSynchronization2.VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT_KHR
-                    | KHRSynchronization2.VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT_KHR
-                    | KHRSynchronization2.VK_ACCESS_2_SHADER_WRITE_BIT_KHR;
-
-    @Unique
-    private static final long ALL_COMMANDS_STAGE = KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR;
-
-    @Unique
-    private static final long MEMORY_RW_ACCESS =
-            KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR
-                    | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR;
 
     @WrapOperation(
             method = "submitRenderPass",
@@ -60,10 +33,31 @@ public abstract class VulkanCommandEncoderBarrierMixin {
     private void ijwfps$scopedRenderPassBarrier(
             VulkanCommandEncoder self, MemoryStack stack, Operation<Void> original) {
         if (self instanceof VulkanEncoderAccess) {
-            ijwfps$emitScopedBarrier(self, stack, RENDER_PASS_SRC_STAGES, RENDER_PASS_SRC_ACCESS);
+            ijwfps$emitScopedBarrier(
+                    self,
+                    stack,
+                    IjwfpsVulkanBarriers.RENDER_PASS_SRC_STAGE,
+                    IjwfpsVulkanBarriers.RENDER_PASS_SRC_ACCESS,
+                    IjwfpsVulkanBarriers.RENDER_PASS_DST_STAGE,
+                    IjwfpsVulkanBarriers.RENDER_PASS_DST_ACCESS);
             return;
         }
         original.call(self, stack);
+    }
+
+    @Redirect(
+            method = {"writeToBuffer", "copyToBuffer"},
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lcom/mojang/renderpearl/backend/vulkan/VulkanCommandEncoder;memoryBarrier(Lorg/lwjgl/system/MemoryStack;)V"))
+    private void ijwfps$scopedBufferTransferBarrier(VulkanCommandEncoder self, MemoryStack stack) {
+        ijwfps$emitScopedBarrier(
+                self,
+                stack,
+                IjwfpsVulkanBarriers.TRANSFER_SRC_STAGE,
+                IjwfpsVulkanBarriers.TRANSFER_SRC_ACCESS,
+                IjwfpsVulkanBarriers.BUFFER_DST_STAGE,
+                IjwfpsVulkanBarriers.BUFFER_DST_ACCESS);
     }
 
     @Redirect(
@@ -72,28 +66,50 @@ public abstract class VulkanCommandEncoderBarrierMixin {
                     "clearColorAndDepthTextures",
                     "clearDepthTexture",
                     "clearStencilTexture",
-                    "writeToBuffer",
-                    "copyToBuffer",
                     "writeToTexture",
                     "copyBufferToTexture",
-                    "copyTextureToBuffer",
                     "copyTextureToTexture"
             },
             at = @At(
                     value = "INVOKE",
                     target = "Lcom/mojang/renderpearl/backend/vulkan/VulkanCommandEncoder;memoryBarrier(Lorg/lwjgl/system/MemoryStack;)V"))
-    private void ijwfps$scopedTransferBarrier(VulkanCommandEncoder self, MemoryStack stack) {
-        ijwfps$emitScopedBarrier(self, stack, TRANSFER_STAGE, TRANSFER_WRITE_ACCESS);
+    private void ijwfps$scopedTextureTransferBarrier(VulkanCommandEncoder self, MemoryStack stack) {
+        ijwfps$emitScopedBarrier(
+                self,
+                stack,
+                IjwfpsVulkanBarriers.TRANSFER_SRC_STAGE,
+                IjwfpsVulkanBarriers.TRANSFER_SRC_ACCESS,
+                IjwfpsVulkanBarriers.TEXTURE_DST_STAGE,
+                IjwfpsVulkanBarriers.TEXTURE_DST_ACCESS);
+    }
+
+    @Redirect(
+            method = "copyTextureToBuffer",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lcom/mojang/renderpearl/backend/vulkan/VulkanCommandEncoder;memoryBarrier(Lorg/lwjgl/system/MemoryStack;)V"))
+    private void ijwfps$scopedReadbackTransferBarrier(VulkanCommandEncoder self, MemoryStack stack) {
+        ijwfps$emitScopedBarrier(
+                self,
+                stack,
+                IjwfpsVulkanBarriers.TRANSFER_SRC_STAGE,
+                IjwfpsVulkanBarriers.TRANSFER_SRC_ACCESS,
+                IjwfpsVulkanBarriers.READBACK_DST_STAGE,
+                IjwfpsVulkanBarriers.READBACK_DST_ACCESS);
     }
 
     @Unique
     private void ijwfps$emitScopedBarrier(
-            VulkanCommandEncoder self, MemoryStack stack, long srcStage, long srcAccess) {
+            VulkanCommandEncoder self,
+            MemoryStack stack,
+            long srcStage,
+            long srcAccess,
+            long dstStage,
+            long dstAccess) {
         if (self instanceof VulkanEncoderAccess access) {
             DescriptorScratch scratch = access.ijwfps$scratch();
             KHRSynchronization2.vkCmdPipelineBarrier2KHR(
-                    this.commandBuffer(),
-                    scratch.barrierDependency(srcStage, srcAccess, ALL_COMMANDS_STAGE, MEMORY_RW_ACCESS));
+                    this.commandBuffer(), scratch.barrierDependency(srcStage, srcAccess, dstStage, dstAccess));
             return;
         }
         VulkanCommandEncoder.memoryBarrier(this.commandBuffer(), stack);

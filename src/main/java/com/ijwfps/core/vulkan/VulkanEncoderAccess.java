@@ -1,5 +1,7 @@
 package com.ijwfps.core.vulkan;
 
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import org.lwjgl.vulkan.VkCommandBuffer;
 import org.lwjgl.vulkan.VkDevice;
 
 /**
@@ -17,4 +19,11 @@ public interface VulkanEncoderAccess {
     void ijwfps$invalidateFramebufferView(long vkImageView);
 
     VkDevice ijwfps$vkDevice();
+
+    void ijwfps$copyToBufferNoBarrier(
+            GpuBuffer source, long sourceOffset, GpuBuffer target, long targetOffset, long length);
+
+    void ijwfps$emitBufferBarrier();
+
+    void ijwfps$emitTransientBufferBarrier(VkCommandBuffer transientCmd);
 }

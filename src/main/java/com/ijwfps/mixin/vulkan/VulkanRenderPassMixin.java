@@ -23,6 +23,7 @@ import com.mojang.renderpearl.backend.vulkan.VulkanRenderPipeline;
 import com.mojang.renderpearl.backend.vulkan.VulkanUtils;
 import com.mojang.renderpearl.util.TextureViewAndSampler;
 import it.unimi.dsi.fastutil.objects.ReferenceList;
+import java.nio.ByteBuffer;
 import java.nio.LongBuffer;
 import java.util.List;
 import java.util.Objects;
@@ -156,9 +157,10 @@ public abstract class VulkanRenderPassMixin {
             throw new IllegalArgumentException("Pipeline must be instance of VulkanRenderPipeline");
         }
         this.pipeline = next;
-        this.anyDescriptorDirty = true;
         this.uniforms.clear();
-        this.uniforms.size(next.maxUniformBinding() + 1);
+        int maxUniform = next.maxUniformBinding();
+        this.uniforms.size(maxUniform + 1);
+        this.anyDescriptorDirty = maxUniform >= 0;
         long nextVkPipeline = next.vkPipeline();
         if (nextVkPipeline != this.ijwfps$lastVkPipeline) {
             this.ijwfps$lastVkPipeline = nextVkPipeline;
@@ -167,6 +169,20 @@ public abstract class VulkanRenderPassMixin {
             }
             VK12.vkCmdBindPipeline(this.commandBuffer(), VK12.VK_PIPELINE_BIND_POINT_GRAPHICS, nextVkPipeline);
         }
+    }
+
+    /**
+     * @author IJWFPS
+     * @reason Use exact VK_SHADER_STAGE_ALL_GRAPHICS push-constant mask instead of Integer.MAX_VALUE.
+     */
+    @Overwrite
+    public void pushConstants(ByteBuffer value) {
+        VK12.vkCmdPushConstants(
+                this.commandBuffer(),
+                this.pipeline.pipelineLayout(),
+                VK12.VK_SHADER_STAGE_ALL_GRAPHICS,
+                0,
+                value);
     }
 
     /**

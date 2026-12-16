@@ -15,6 +15,13 @@ Thumbs.db
 
 # Local planning notes
 OPTIMIZATION_PLAN.md
+docs/v3_study/
+docs/V3_IMPLEMENTATION_PLAN.md
+benchmarks/v3_study/
+benchmarks/v3_release/boot_worldgen/
+benchmarks/v3_release/tour/
+benchmarks/v3_release/mp_client/
+benchmarks/v3_release/*.log
 
 # Raw high-volume benchmark dumps & verification screenshots (keep FINAL_REPORT.md + summary_all.json)
 benchmarks/raw/

@@ -2,6 +2,7 @@ package com.ijwfps.core.vulkan;
 
 import java.nio.LongBuffer;
 import org.lwjgl.system.MemoryUtil;
+import org.lwjgl.vulkan.VkBufferCopy;
 import org.lwjgl.vulkan.VkBufferViewCreateInfo;
 import org.lwjgl.vulkan.VkDependencyInfo;
 import org.lwjgl.vulkan.VkDescriptorBufferInfo;
@@ -41,6 +42,7 @@ public final class DescriptorScratch {
     private final VkRect2D.Buffer rect2d;
     private final VkMemoryBarrier2.Buffer memoryBarrier;
     private final VkDependencyInfo dependencyInfo;
+    private final VkBufferCopy.Buffer singleBufferCopy;
 
     public DescriptorScratch() {
         allocateUniformBuffers(INITIAL_UNIFORM_CAPACITY);
@@ -53,6 +55,7 @@ public final class DescriptorScratch {
         this.memoryBarrier = VkMemoryBarrier2.calloc(1);
         this.memoryBarrier.sType$Default();
         this.dependencyInfo = VkDependencyInfo.calloc().sType$Default().pMemoryBarriers(this.memoryBarrier);
+        this.singleBufferCopy = VkBufferCopy.calloc(1);
     }
 
     private void allocateUniformBuffers(int capacity) {
@@ -154,6 +157,12 @@ public final class DescriptorScratch {
         return this.rect2d;
     }
 
+    public VkBufferCopy.Buffer bufferCopy(long srcOffset, long dstOffset, long size) {
+        this.singleBufferCopy.position(0).limit(1);
+        this.singleBufferCopy.srcOffset(srcOffset).dstOffset(dstOffset).size(size);
+        return this.singleBufferCopy;
+    }
+
     public VkDependencyInfo barrierDependency(long srcStage, long srcAccess, long dstStage, long dstAccess) {
         this.memoryBarrier.position(0).limit(1);
         this.memoryBarrier
@@ -176,5 +185,6 @@ public final class DescriptorScratch {
         this.rect2d.free();
         this.memoryBarrier.free();
         this.dependencyInfo.free();
+        this.singleBufferCopy.free();
     }
 }

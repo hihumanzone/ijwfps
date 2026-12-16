@@ -1,6 +1,7 @@
 package com.ijwfps.mixin.compat.sodium;
 
 import com.ijwfps.core.render.DirectBufferBuilderAccess;
+import com.ijwfps.core.render.IjwfpsSodiumEntityBatch;
 import com.ijwfps.core.render.RenderThreadStack;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.caffeinemc.mods.sodium.api.vertex.buffer.VertexBufferWriter;
@@ -28,6 +29,20 @@ public abstract class SodiumEntityRendererFastMixin {
     @Shadow
     private static int emitQuads(long buffer, ModelCuboid cuboid, int overlay, int light) {
         return 0;
+    }
+
+    static {
+        IjwfpsSodiumEntityBatch.register((ptr, pose, cuboids, count, abgrColor, overlay, light) -> {
+            prepareNormalsIfChanged(pose);
+            for (int i = 0; i < count; i++) {
+                ModelCuboid cuboid = cuboids[i];
+                if (cuboid != null) {
+                    prepareVertices(pose, cuboid, abgrColor);
+                    int written = emitQuads(ptr, cuboid, overlay, light);
+                    ptr += (long) written * 36L;
+                }
+            }
+        });
     }
 
     /**

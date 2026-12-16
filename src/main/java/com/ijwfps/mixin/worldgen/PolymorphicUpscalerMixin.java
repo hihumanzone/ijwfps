@@ -8,11 +8,9 @@ import net.minecraft.world.level.levelgen.densityfunction.op.upscale.UpscaleFunc
 import net.minecraft.world.level.levelgen.densityfunction.op.upscale.Upscaler;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Eliminates per-call float[] heap allocations in {@link PolymorphicUpscaler#doUpscale}
@@ -38,16 +36,19 @@ public abstract class PolymorphicUpscalerMixin {
     @Shadow @Final private Upscaler.Coefficients[] coefficientsY;
     @Shadow @Final private Upscaler.Coefficients[] coefficientsZ;
 
-    @Inject(method = "doUpscale", at = @At("HEAD"), cancellable = true)
-    private void ijwfps$doUpscaleFast(
+    /**
+     * @author IJWFPS
+     * @reason Eliminate per-call float[] and CallbackInfo allocations in PolymorphicUpscaler.
+     */
+    @Overwrite
+    public void doUpscale(
             Upscaler.AxisPlan planX,
             Upscaler.AxisPlan planY,
             Upscaler.AxisPlan planZ,
             DensityBuffer output,
             DensityVolume outputVolume,
             DensityBuffer input,
-            DensityVolume inputVolume,
-            CallbackInfo ci
+            DensityVolume inputVolume
     ) {
         if (planX.mode() != this.modeX
                 || planY.mode() != this.modeY
@@ -124,7 +125,6 @@ public abstract class PolymorphicUpscalerMixin {
                 }
             }
         }
-        ci.cancel();
     }
 
     @Unique

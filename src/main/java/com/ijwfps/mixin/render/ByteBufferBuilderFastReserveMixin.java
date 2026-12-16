@@ -1,5 +1,6 @@
 package com.ijwfps.mixin.render;
 
+import com.ijwfps.core.render.IjwfpsByteBufferBuilderAccess;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -11,7 +12,7 @@ import org.spongepowered.asm.mixin.Unique;
  * into {@code BufferBuilder#beginVertex()}, moving bounds checks and {@link #ensureCapacity(long)} off the hot path.
  */
 @Mixin(ByteBufferBuilder.class)
-public abstract class ByteBufferBuilderFastReserveMixin {
+public abstract class ByteBufferBuilderFastReserveMixin implements IjwfpsByteBufferBuilderAccess {
     @Shadow
     private long pointer;
 
@@ -22,7 +23,20 @@ public abstract class ByteBufferBuilderFastReserveMixin {
     private long writeOffset;
 
     @Shadow
+    private int generation;
+
+    @Shadow
     private void ensureCapacity(long needed) {}
+
+    @Override
+    public long ijwfps$pointer() {
+        return this.pointer;
+    }
+
+    @Override
+    public boolean ijwfps$isValid(int generation) {
+        return generation == this.generation && this.pointer != 0L;
+    }
 
     /**
      * @author IJWFPS

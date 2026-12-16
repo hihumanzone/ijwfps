@@ -1,5 +1,6 @@
 package com.ijwfps.mixin.compat.iris;
 
+import com.ijwfps.core.render.IjwfpsRenderFrameArena;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -65,7 +66,7 @@ public abstract class IrisSubmitNodeCollectionBypassMixin {
             int outlineColor,
             Operation<Void> original) {
         if (!Iris.isPackInUseQuick()) {
-            PoseStack.Pose pose = poseStack.last().copy();
+            PoseStack.Pose pose = IjwfpsRenderFrameArena.copyPosePooled(poseStack.last());
             if (!renderType.isOutline()) {
                 ModelFeatureRenderer.Submit<S> submit = new ModelFeatureRenderer.Submit<>(
                         renderType, pose, model, state, lightCoords, overlayCoords, tintedColor, uvMapping, null);
@@ -105,7 +106,7 @@ public abstract class IrisSubmitNodeCollectionBypassMixin {
             Operation<Void> original) {
         if (!Iris.isPackInUseQuick()) {
             CustomFeatureRenderer.Submit submit = new CustomFeatureRenderer.Submit(
-                    poseStack.last().copy(), renderType, customGeometryRenderer);
+                    IjwfpsRenderFrameArena.copyPosePooled(poseStack.last()), renderType, customGeometryRenderer);
             if (renderType.isOutline()) {
                 this.outline.submit(submit);
             } else if (renderType.hasBlending()) {

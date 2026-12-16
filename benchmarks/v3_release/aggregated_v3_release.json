@@ -1,0 +1,2453 @@
+{
+  "boot_worldgen": {
+    "vanilla_fapi": {
+      "top": {
+        "titleReadyMs": 10567.0,
+        "worldCreateFirstFrameMs": 4829.42,
+        "joinToChunksDoneSec": -1.0,
+        "netherSwitchMs": -1.0,
+        "endSwitchMs": -1.0,
+        "overworldSwitchMs": -1.0
+      },
+      "stages": {
+        "title_idle": {
+          "avgFps": 59.667,
+          "fps1Low": 47.12,
+          "fps01Low": 36.34,
+          "minFrameFps": 36.34,
+          "meanMs": 16.76,
+          "p95Ms": 17.321,
+          "p99Ms": 17.621,
+          "extractPreMs": 0.449,
+          "renderCpuMs": 0.339,
+          "blitSubmitPresentMs": 16.007,
+          "clientMsptMean": 0.147,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 4.873,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 0,
+          "gcMs": 0,
+          "peakHeapMb": 342.333,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            59.68,
+            59.62,
+            59.7
+          ],
+          "fps1Low_trials": [
+            43.69,
+            43.9,
+            53.77
+          ],
+          "alloc_trials": [
+            4.79,
+            4.91,
+            4.92
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "world_create_warmup": {
+          "avgFps": 1330.597,
+          "fps1Low": 59.73,
+          "fps01Low": 10.797,
+          "minFrameFps": 0.437,
+          "meanMs": 0.752,
+          "p95Ms": 1.015,
+          "p99Ms": 3.843,
+          "extractPreMs": 0.229,
+          "renderCpuMs": 0.331,
+          "blitSubmitPresentMs": 0.192,
+          "clientMsptMean": 1.246,
+          "serverMsptMean": 8.706,
+          "serverMsptP95": 16.22,
+          "renderAllocMbSec": 314.86,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 71,
+          "gcMs": 371.667,
+          "peakHeapMb": 1126,
+          "switchLatencyMs": 4829.423,
+          "avgFps_trials": [
+            1348.54,
+            1318.85,
+            1324.4
+          ],
+          "fps1Low_trials": [
+            61.72,
+            60.54,
+            56.93
+          ],
+          "alloc_trials": [
+            327.68,
+            315.54,
+            301.36
+          ],
+          "mspt_trials": [
+            8.919,
+            8.724,
+            8.475
+          ]
+        },
+        "world_create_steady": {
+          "avgFps": 1910.177,
+          "fps1Low": 545.537,
+          "fps01Low": 269.103,
+          "minFrameFps": 117.44,
+          "meanMs": 0.524,
+          "p95Ms": 0.652,
+          "p99Ms": 1.417,
+          "extractPreMs": 0.086,
+          "renderCpuMs": 0.274,
+          "blitSubmitPresentMs": 0.163,
+          "clientMsptMean": 0.864,
+          "serverMsptMean": 5.671,
+          "serverMsptP95": 7.416,
+          "renderAllocMbSec": 438.84,
+          "serverAllocMbSec": 25.773,
+          "gcCount": 21,
+          "gcMs": 49.333,
+          "peakHeapMb": 1131.333,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1901.93,
+            1907.97,
+            1920.63
+          ],
+          "fps1Low_trials": [
+            543.16,
+            570.3,
+            523.15
+          ],
+          "alloc_trials": [
+            453.62,
+            441.71,
+            421.19
+          ],
+          "mspt_trials": [
+            5.784,
+            5.607,
+            5.622
+          ]
+        }
+      }
+    },
+    "stack_no_ijwfps": {
+      "top": {
+        "titleReadyMs": 11924.0,
+        "worldCreateFirstFrameMs": 7832.06,
+        "joinToChunksDoneSec": -1.0,
+        "netherSwitchMs": -1.0,
+        "endSwitchMs": -1.0,
+        "overworldSwitchMs": -1.0
+      },
+      "stages": {
+        "title_idle": {
+          "avgFps": 14.98,
+          "fps1Low": 14.133,
+          "fps01Low": 14.133,
+          "minFrameFps": 14.133,
+          "meanMs": 66.755,
+          "p95Ms": 67.29,
+          "p99Ms": 70.767,
+          "extractPreMs": 0.146,
+          "renderCpuMs": 61.984,
+          "blitSubmitPresentMs": 4.624,
+          "clientMsptMean": 0.128,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 0.61,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 0,
+          "gcMs": 0,
+          "peakHeapMb": 560,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            14.98,
+            14.98,
+            14.98
+          ],
+          "fps1Low_trials": [
+            14.14,
+            14.06,
+            14.2
+          ],
+          "alloc_trials": [
+            0.55,
+            0.75,
+            0.53
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "world_create_warmup": {
+          "avgFps": 1191.017,
+          "fps1Low": 31.673,
+          "fps01Low": 6.707,
+          "minFrameFps": 0.437,
+          "meanMs": 0.84,
+          "p95Ms": 1.004,
+          "p99Ms": 4.328,
+          "extractPreMs": 0.258,
+          "renderCpuMs": 0.4,
+          "blitSubmitPresentMs": 0.181,
+          "clientMsptMean": 1.109,
+          "serverMsptMean": 8.24,
+          "serverMsptP95": 17.674,
+          "renderAllocMbSec": 128.667,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 66,
+          "gcMs": 372.333,
+          "peakHeapMb": 973.333,
+          "switchLatencyMs": 7832.063,
+          "avgFps_trials": [
+            1171.75,
+            1187.08,
+            1214.22
+          ],
+          "fps1Low_trials": [
+            31.05,
+            31.79,
+            32.18
+          ],
+          "alloc_trials": [
+            131.75,
+            126.28,
+            127.97
+          ],
+          "mspt_trials": [
+            8.286,
+            8.3,
+            8.133
+          ]
+        },
+        "world_create_steady": {
+          "avgFps": 2225.803,
+          "fps1Low": 588.967,
+          "fps01Low": 216.357,
+          "minFrameFps": 126.323,
+          "meanMs": 0.449,
+          "p95Ms": 0.586,
+          "p99Ms": 1.07,
+          "extractPreMs": 0.099,
+          "renderCpuMs": 0.176,
+          "blitSubmitPresentMs": 0.174,
+          "clientMsptMean": 0.729,
+          "serverMsptMean": 4.454,
+          "serverMsptP95": 5.97,
+          "renderAllocMbSec": 181.477,
+          "serverAllocMbSec": 17.95,
+          "gcCount": 12.333,
+          "gcMs": 39.667,
+          "peakHeapMb": 1020.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2210.63,
+            2234.05,
+            2232.73
+          ],
+          "fps1Low_trials": [
+            581.04,
+            593.87,
+            591.99
+          ],
+          "alloc_trials": [
+            188.4,
+            177.08,
+            178.95
+          ],
+          "mspt_trials": [
+            4.455,
+            4.381,
+            4.527
+          ]
+        }
+      }
+    },
+    "stack_v3": {
+      "top": {
+        "titleReadyMs": 11494.67,
+        "worldCreateFirstFrameMs": 7909.34,
+        "joinToChunksDoneSec": -1.0,
+        "netherSwitchMs": -1.0,
+        "endSwitchMs": -1.0,
+        "overworldSwitchMs": -1.0
+      },
+      "stages": {
+        "title_idle": {
+          "avgFps": 14.983,
+          "fps1Low": 14.067,
+          "fps01Low": 14.067,
+          "minFrameFps": 14.067,
+          "meanMs": 66.736,
+          "p95Ms": 67.404,
+          "p99Ms": 71.099,
+          "extractPreMs": 0.153,
+          "renderCpuMs": 62.285,
+          "blitSubmitPresentMs": 4.299,
+          "clientMsptMean": 0.141,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 0.507,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 0.333,
+          "gcMs": 4.333,
+          "peakHeapMb": 615.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            14.99,
+            14.98,
+            14.98
+          ],
+          "fps1Low_trials": [
+            14.08,
+            13.94,
+            14.18
+          ],
+          "alloc_trials": [
+            0.49,
+            0.54,
+            0.49
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "world_create_warmup": {
+          "avgFps": 1477.263,
+          "fps1Low": 38.497,
+          "fps01Low": 7.643,
+          "minFrameFps": 0.457,
+          "meanMs": 0.677,
+          "p95Ms": 0.774,
+          "p99Ms": 2.809,
+          "extractPreMs": 0.217,
+          "renderCpuMs": 0.386,
+          "blitSubmitPresentMs": 0.074,
+          "clientMsptMean": 1.051,
+          "serverMsptMean": 7.834,
+          "serverMsptP95": 15.358,
+          "renderAllocMbSec": 144.713,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 48,
+          "gcMs": 292.333,
+          "peakHeapMb": 1021.667,
+          "switchLatencyMs": 7909.337,
+          "avgFps_trials": [
+            1444.63,
+            1477.16,
+            1510.0
+          ],
+          "fps1Low_trials": [
+            38.46,
+            38.06,
+            38.97
+          ],
+          "alloc_trials": [
+            140.3,
+            146.26,
+            147.58
+          ],
+          "mspt_trials": [
+            7.895,
+            8.044,
+            7.564
+          ]
+        },
+        "world_create_steady": {
+          "avgFps": 2714.197,
+          "fps1Low": 595.803,
+          "fps01Low": 181.36,
+          "minFrameFps": 93.137,
+          "meanMs": 0.368,
+          "p95Ms": 0.525,
+          "p99Ms": 0.899,
+          "extractPreMs": 0.092,
+          "renderCpuMs": 0.218,
+          "blitSubmitPresentMs": 0.059,
+          "clientMsptMean": 0.762,
+          "serverMsptMean": 4.286,
+          "serverMsptP95": 5.839,
+          "renderAllocMbSec": 209.133,
+          "serverAllocMbSec": 16.713,
+          "gcCount": 11.333,
+          "gcMs": 42.333,
+          "peakHeapMb": 1012,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2728.98,
+            2692.19,
+            2721.42
+          ],
+          "fps1Low_trials": [
+            623.11,
+            578.58,
+            585.72
+          ],
+          "alloc_trials": [
+            209.42,
+            207.27,
+            210.71
+          ],
+          "mspt_trials": [
+            4.349,
+            4.215,
+            4.294
+          ]
+        }
+      }
+    }
+  },
+  "tour": {
+    "vanilla_fapi": {
+      "top": {
+        "titleReadyMs": 11106.33,
+        "worldCreateFirstFrameMs": -1.0,
+        "joinToChunksDoneSec": 1.2,
+        "netherSwitchMs": 31.27,
+        "endSwitchMs": 51.7,
+        "overworldSwitchMs": 54.88
+      },
+      "stages": {
+        "warmup": {
+          "avgFps": 505.933,
+          "fps1Low": 85.493,
+          "fps01Low": 24.297,
+          "minFrameFps": 3.333,
+          "meanMs": 1.977,
+          "p95Ms": 3.577,
+          "p99Ms": 6.187,
+          "extractPreMs": 0.435,
+          "renderCpuMs": 1.42,
+          "blitSubmitPresentMs": 0.122,
+          "clientMsptMean": 1.399,
+          "serverMsptMean": 8.865,
+          "serverMsptP95": 17.896,
+          "renderAllocMbSec": 489.843,
+          "serverAllocMbSec": 50.457,
+          "gcCount": 81.333,
+          "gcMs": 330,
+          "peakHeapMb": 1020.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            519.73,
+            499.32,
+            498.75
+          ],
+          "fps1Low_trials": [
+            81.79,
+            88.17,
+            86.52
+          ],
+          "alloc_trials": [
+            456.64,
+            488.73,
+            524.16
+          ],
+          "mspt_trials": [
+            8.82,
+            8.986,
+            8.788
+          ]
+        },
+        "walk_explore": {
+          "avgFps": 2240.367,
+          "fps1Low": 336.433,
+          "fps01Low": 108.73,
+          "minFrameFps": 33.673,
+          "meanMs": 0.446,
+          "p95Ms": 0.587,
+          "p99Ms": 1.677,
+          "extractPreMs": 0.097,
+          "renderCpuMs": 0.208,
+          "blitSubmitPresentMs": 0.141,
+          "clientMsptMean": 1.257,
+          "serverMsptMean": 8.703,
+          "serverMsptP95": 14.09,
+          "renderAllocMbSec": 296.313,
+          "serverAllocMbSec": 50.56,
+          "gcCount": 37.667,
+          "gcMs": 127,
+          "peakHeapMb": 1029.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2241.94,
+            2226.31,
+            2252.85
+          ],
+          "fps1Low_trials": [
+            360.61,
+            339.69,
+            309.0
+          ],
+          "alloc_trials": [
+            298.72,
+            292.64,
+            297.58
+          ],
+          "mspt_trials": [
+            8.572,
+            8.801,
+            8.735
+          ]
+        },
+        "fly_explore": {
+          "avgFps": 1677.603,
+          "fps1Low": 289.323,
+          "fps01Low": 107.387,
+          "minFrameFps": 63.747,
+          "meanMs": 0.596,
+          "p95Ms": 0.845,
+          "p99Ms": 1.837,
+          "extractPreMs": 0.094,
+          "renderCpuMs": 0.304,
+          "blitSubmitPresentMs": 0.198,
+          "clientMsptMean": 0.877,
+          "serverMsptMean": 8.315,
+          "serverMsptP95": 14.105,
+          "renderAllocMbSec": 415.48,
+          "serverAllocMbSec": 54.223,
+          "gcCount": 50,
+          "gcMs": 264,
+          "peakHeapMb": 1203.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1683.71,
+            1660.82,
+            1688.28
+          ],
+          "fps1Low_trials": [
+            295.02,
+            279.59,
+            293.36
+          ],
+          "alloc_trials": [
+            416.12,
+            411.01,
+            419.31
+          ],
+          "mspt_trials": [
+            8.259,
+            8.38,
+            8.305
+          ]
+        },
+        "fast_travel": {
+          "avgFps": 1560.777,
+          "fps1Low": 176.953,
+          "fps01Low": 67.903,
+          "minFrameFps": 41.347,
+          "meanMs": 0.641,
+          "p95Ms": 1.069,
+          "p99Ms": 2.876,
+          "extractPreMs": 0.109,
+          "renderCpuMs": 0.349,
+          "blitSubmitPresentMs": 0.183,
+          "clientMsptMean": 0.794,
+          "serverMsptMean": 9.793,
+          "serverMsptP95": 16.237,
+          "renderAllocMbSec": 395.853,
+          "serverAllocMbSec": 82.97,
+          "gcCount": 88.333,
+          "gcMs": 593,
+          "peakHeapMb": 1447,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1569.69,
+            1541.48,
+            1571.16
+          ],
+          "fps1Low_trials": [
+            177.14,
+            173.9,
+            179.82
+          ],
+          "alloc_trials": [
+            400.51,
+            391.45,
+            395.6
+          ],
+          "mspt_trials": [
+            9.827,
+            9.754,
+            9.797
+          ]
+        },
+        "break_place_blocks": {
+          "avgFps": 2322.13,
+          "fps1Low": 350.327,
+          "fps01Low": 104.51,
+          "minFrameFps": 26.393,
+          "meanMs": 0.431,
+          "p95Ms": 0.557,
+          "p99Ms": 1.624,
+          "extractPreMs": 0.094,
+          "renderCpuMs": 0.187,
+          "blitSubmitPresentMs": 0.15,
+          "clientMsptMean": 1.26,
+          "serverMsptMean": 8.835,
+          "serverMsptP95": 12.079,
+          "renderAllocMbSec": 270.433,
+          "serverAllocMbSec": 60.193,
+          "gcCount": 18.333,
+          "gcMs": 170,
+          "peakHeapMb": 1856.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2361.84,
+            2292.52,
+            2312.03
+          ],
+          "fps1Low_trials": [
+            368.35,
+            340.34,
+            342.29
+          ],
+          "alloc_trials": [
+            272.3,
+            271.67,
+            267.33
+          ],
+          "mspt_trials": [
+            8.541,
+            8.868,
+            9.097
+          ]
+        },
+        "combat_mobs": {
+          "avgFps": 1478.15,
+          "fps1Low": 254.533,
+          "fps01Low": 112.06,
+          "minFrameFps": 53.6,
+          "meanMs": 0.678,
+          "p95Ms": 1.226,
+          "p99Ms": 2.728,
+          "extractPreMs": 0.169,
+          "renderCpuMs": 0.406,
+          "blitSubmitPresentMs": 0.103,
+          "clientMsptMean": 1.307,
+          "serverMsptMean": 9.101,
+          "serverMsptP95": 12.246,
+          "renderAllocMbSec": 436.753,
+          "serverAllocMbSec": 58.293,
+          "gcCount": 16,
+          "gcMs": 83,
+          "peakHeapMb": 1913.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1409.69,
+            1478.16,
+            1546.6
+          ],
+          "fps1Low_trials": [
+            234.9,
+            268.58,
+            260.12
+          ],
+          "alloc_trials": [
+            409.17,
+            511.42,
+            389.67
+          ],
+          "mspt_trials": [
+            8.927,
+            9.054,
+            9.321
+          ]
+        },
+        "village_passthrough": {
+          "avgFps": 757.137,
+          "fps1Low": 192.397,
+          "fps01Low": 111.677,
+          "minFrameFps": 89.85,
+          "meanMs": 1.324,
+          "p95Ms": 2.726,
+          "p99Ms": 4.097,
+          "extractPreMs": 0.22,
+          "renderCpuMs": 1.012,
+          "blitSubmitPresentMs": 0.091,
+          "clientMsptMean": 1.141,
+          "serverMsptMean": 7.453,
+          "serverMsptP95": 10.416,
+          "renderAllocMbSec": 569.747,
+          "serverAllocMbSec": 53.407,
+          "gcCount": 21,
+          "gcMs": 85.667,
+          "peakHeapMb": 1872.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            742.54,
+            806.11,
+            722.76
+          ],
+          "fps1Low_trials": [
+            195.82,
+            193.91,
+            187.46
+          ],
+          "alloc_trials": [
+            540.46,
+            607.94,
+            560.84
+          ],
+          "mspt_trials": [
+            7.229,
+            7.65,
+            7.479
+          ]
+        },
+        "redstone_pistons": {
+          "avgFps": 1775.937,
+          "fps1Low": 391.553,
+          "fps01Low": 213.117,
+          "minFrameFps": 75.197,
+          "meanMs": 0.563,
+          "p95Ms": 0.699,
+          "p99Ms": 2.01,
+          "extractPreMs": 0.111,
+          "renderCpuMs": 0.327,
+          "blitSubmitPresentMs": 0.125,
+          "clientMsptMean": 1.276,
+          "serverMsptMean": 7.804,
+          "serverMsptP95": 10.643,
+          "renderAllocMbSec": 476.627,
+          "serverAllocMbSec": 52.637,
+          "gcCount": 15.333,
+          "gcMs": 51,
+          "peakHeapMb": 1797,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1776.8,
+            1743.26,
+            1807.75
+          ],
+          "fps1Low_trials": [
+            397.08,
+            394.08,
+            383.5
+          ],
+          "alloc_trials": [
+            472.93,
+            480.65,
+            476.3
+          ],
+          "mspt_trials": [
+            7.848,
+            7.649,
+            7.916
+          ]
+        },
+        "dimension_change": {
+          "avgFps": 1625.667,
+          "fps1Low": 224.853,
+          "fps01Low": 78.117,
+          "minFrameFps": 36.103,
+          "meanMs": 0.615,
+          "p95Ms": 1.842,
+          "p99Ms": 2.829,
+          "extractPreMs": 0.11,
+          "renderCpuMs": 0.359,
+          "blitSubmitPresentMs": 0.146,
+          "clientMsptMean": 0.843,
+          "serverMsptMean": 6.476,
+          "serverMsptP95": 11.13,
+          "renderAllocMbSec": 435.193,
+          "serverAllocMbSec": 52.18,
+          "gcCount": 33.667,
+          "gcMs": 258,
+          "peakHeapMb": 1977,
+          "switchLatencyMs": 31.267,
+          "avgFps_trials": [
+            1606.85,
+            1605.18,
+            1664.97
+          ],
+          "fps1Low_trials": [
+            218.15,
+            218.03,
+            238.38
+          ],
+          "alloc_trials": [
+            399.94,
+            491.56,
+            414.08
+          ],
+          "mspt_trials": [
+            6.326,
+            6.508,
+            6.595
+          ]
+        },
+        "menus_inventory": {
+          "avgFps": 437.313,
+          "fps1Low": 156.133,
+          "fps01Low": 63.367,
+          "minFrameFps": 24.513,
+          "meanMs": 2.287,
+          "p95Ms": 3.49,
+          "p99Ms": 4.4,
+          "extractPreMs": 0.439,
+          "renderCpuMs": 1.731,
+          "blitSubmitPresentMs": 0.117,
+          "clientMsptMean": 0.983,
+          "serverMsptMean": 8.424,
+          "serverMsptP95": 11.412,
+          "renderAllocMbSec": 599.59,
+          "serverAllocMbSec": 40.887,
+          "gcCount": 15.667,
+          "gcMs": 65.667,
+          "peakHeapMb": 1885,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            443.58,
+            432.66,
+            435.7
+          ],
+          "fps1Low_trials": [
+            164.46,
+            154.27,
+            149.67
+          ],
+          "alloc_trials": [
+            492.14,
+            759.62,
+            547.01
+          ],
+          "mspt_trials": [
+            8.533,
+            8.561,
+            8.177
+          ]
+        }
+      }
+    },
+    "stack_no_ijwfps": {
+      "top": {
+        "titleReadyMs": 12086.33,
+        "worldCreateFirstFrameMs": -1.0,
+        "joinToChunksDoneSec": 1.45,
+        "netherSwitchMs": 67.0,
+        "endSwitchMs": 49.92,
+        "overworldSwitchMs": 54.17
+      },
+      "stages": {
+        "warmup": {
+          "avgFps": 713.027,
+          "fps1Low": 82.477,
+          "fps01Low": 22.41,
+          "minFrameFps": 3.533,
+          "meanMs": 1.403,
+          "p95Ms": 2.56,
+          "p99Ms": 5.551,
+          "extractPreMs": 0.354,
+          "renderCpuMs": 0.936,
+          "blitSubmitPresentMs": 0.113,
+          "clientMsptMean": 1.169,
+          "serverMsptMean": 7.703,
+          "serverMsptP95": 19.413,
+          "renderAllocMbSec": 322.09,
+          "serverAllocMbSec": 37.003,
+          "gcCount": 65.333,
+          "gcMs": 310,
+          "peakHeapMb": 952.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            707.28,
+            700.46,
+            731.34
+          ],
+          "fps1Low_trials": [
+            79.89,
+            80.11,
+            87.43
+          ],
+          "alloc_trials": [
+            317.99,
+            318.75,
+            329.53
+          ],
+          "mspt_trials": [
+            7.951,
+            7.272,
+            7.885
+          ]
+        },
+        "walk_explore": {
+          "avgFps": 2242.243,
+          "fps1Low": 330.303,
+          "fps01Low": 115.017,
+          "minFrameFps": 41.077,
+          "meanMs": 0.446,
+          "p95Ms": 0.643,
+          "p99Ms": 1.557,
+          "extractPreMs": 0.136,
+          "renderCpuMs": 0.171,
+          "blitSubmitPresentMs": 0.139,
+          "clientMsptMean": 1.041,
+          "serverMsptMean": 7.201,
+          "serverMsptP95": 12.793,
+          "renderAllocMbSec": 182.1,
+          "serverAllocMbSec": 32.53,
+          "gcCount": 35.333,
+          "gcMs": 134,
+          "peakHeapMb": 962.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2184.89,
+            2212.85,
+            2328.99
+          ],
+          "fps1Low_trials": [
+            296.82,
+            309.07,
+            385.02
+          ],
+          "alloc_trials": [
+            172.58,
+            184.5,
+            189.22
+          ],
+          "mspt_trials": [
+            7.81,
+            7.263,
+            6.529
+          ]
+        },
+        "fly_explore": {
+          "avgFps": 1947.907,
+          "fps1Low": 358.403,
+          "fps01Low": 129.873,
+          "minFrameFps": 61.713,
+          "meanMs": 0.513,
+          "p95Ms": 0.761,
+          "p99Ms": 1.462,
+          "extractPreMs": 0.126,
+          "renderCpuMs": 0.174,
+          "blitSubmitPresentMs": 0.214,
+          "clientMsptMean": 0.726,
+          "serverMsptMean": 7.23,
+          "serverMsptP95": 11.965,
+          "renderAllocMbSec": 149.11,
+          "serverAllocMbSec": 43.44,
+          "gcCount": 38,
+          "gcMs": 196.333,
+          "peakHeapMb": 1099.333,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1937.82,
+            1949.14,
+            1956.76
+          ],
+          "fps1Low_trials": [
+            349.64,
+            358.08,
+            367.49
+          ],
+          "alloc_trials": [
+            144.43,
+            154.14,
+            148.76
+          ],
+          "mspt_trials": [
+            7.318,
+            7.465,
+            6.907
+          ]
+        },
+        "fast_travel": {
+          "avgFps": 1805.01,
+          "fps1Low": 241.387,
+          "fps01Low": 80.31,
+          "minFrameFps": 51.163,
+          "meanMs": 0.554,
+          "p95Ms": 0.903,
+          "p99Ms": 2.104,
+          "extractPreMs": 0.153,
+          "renderCpuMs": 0.195,
+          "blitSubmitPresentMs": 0.206,
+          "clientMsptMean": 0.7,
+          "serverMsptMean": 8.818,
+          "serverMsptP95": 14.832,
+          "renderAllocMbSec": 176.733,
+          "serverAllocMbSec": 79.737,
+          "gcCount": 75.667,
+          "gcMs": 480,
+          "peakHeapMb": 1328.333,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1804.65,
+            1812.8,
+            1797.58
+          ],
+          "fps1Low_trials": [
+            233.01,
+            241.63,
+            249.52
+          ],
+          "alloc_trials": [
+            173.69,
+            180.71,
+            175.8
+          ],
+          "mspt_trials": [
+            8.774,
+            8.873,
+            8.808
+          ]
+        },
+        "break_place_blocks": {
+          "avgFps": 2321.573,
+          "fps1Low": 363.03,
+          "fps01Low": 117.6,
+          "minFrameFps": 37.283,
+          "meanMs": 0.431,
+          "p95Ms": 0.601,
+          "p99Ms": 1.429,
+          "extractPreMs": 0.118,
+          "renderCpuMs": 0.165,
+          "blitSubmitPresentMs": 0.148,
+          "clientMsptMean": 1.0,
+          "serverMsptMean": 6.597,
+          "serverMsptP95": 10.245,
+          "renderAllocMbSec": 166.873,
+          "serverAllocMbSec": 48.133,
+          "gcCount": 18.667,
+          "gcMs": 160.667,
+          "peakHeapMb": 1446,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2331.09,
+            2247.79,
+            2385.84
+          ],
+          "fps1Low_trials": [
+            361.88,
+            342.13,
+            385.08
+          ],
+          "alloc_trials": [
+            160.55,
+            166.79,
+            173.28
+          ],
+          "mspt_trials": [
+            6.414,
+            6.967,
+            6.409
+          ]
+        },
+        "combat_mobs": {
+          "avgFps": 1676.813,
+          "fps1Low": 288.88,
+          "fps01Low": 115.03,
+          "minFrameFps": 56.133,
+          "meanMs": 0.597,
+          "p95Ms": 0.96,
+          "p99Ms": 1.995,
+          "extractPreMs": 0.192,
+          "renderCpuMs": 0.305,
+          "blitSubmitPresentMs": 0.1,
+          "clientMsptMean": 1.023,
+          "serverMsptMean": 7.193,
+          "serverMsptP95": 10.421,
+          "renderAllocMbSec": 265.533,
+          "serverAllocMbSec": 39.72,
+          "gcCount": 17.333,
+          "gcMs": 77.333,
+          "peakHeapMb": 1539.333,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1628.89,
+            1667.9,
+            1733.65
+          ],
+          "fps1Low_trials": [
+            276.11,
+            294.12,
+            296.41
+          ],
+          "alloc_trials": [
+            260.12,
+            266.94,
+            269.54
+          ],
+          "mspt_trials": [
+            7.462,
+            7.218,
+            6.9
+          ]
+        },
+        "village_passthrough": {
+          "avgFps": 1230.523,
+          "fps1Low": 300.763,
+          "fps01Low": 151.193,
+          "minFrameFps": 96.617,
+          "meanMs": 0.813,
+          "p95Ms": 1.581,
+          "p99Ms": 2.461,
+          "extractPreMs": 0.187,
+          "renderCpuMs": 0.525,
+          "blitSubmitPresentMs": 0.1,
+          "clientMsptMean": 0.836,
+          "serverMsptMean": 5.377,
+          "serverMsptP95": 8.03,
+          "renderAllocMbSec": 283.08,
+          "serverAllocMbSec": 33.48,
+          "gcCount": 15.333,
+          "gcMs": 75.333,
+          "peakHeapMb": 1485.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1232.77,
+            1214.86,
+            1243.94
+          ],
+          "fps1Low_trials": [
+            298.93,
+            300.36,
+            303.0
+          ],
+          "alloc_trials": [
+            282.92,
+            286.6,
+            279.72
+          ],
+          "mspt_trials": [
+            5.457,
+            5.31,
+            5.364
+          ]
+        },
+        "redstone_pistons": {
+          "avgFps": 2130.317,
+          "fps1Low": 488.83,
+          "fps01Low": 207.24,
+          "minFrameFps": 75.24,
+          "meanMs": 0.469,
+          "p95Ms": 0.618,
+          "p99Ms": 1.373,
+          "extractPreMs": 0.128,
+          "renderCpuMs": 0.197,
+          "blitSubmitPresentMs": 0.144,
+          "clientMsptMean": 0.877,
+          "serverMsptMean": 5.451,
+          "serverMsptP95": 7.844,
+          "renderAllocMbSec": 152.43,
+          "serverAllocMbSec": 36.503,
+          "gcCount": 9.667,
+          "gcMs": 46.667,
+          "peakHeapMb": 1569,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2112.41,
+            2160.55,
+            2117.99
+          ],
+          "fps1Low_trials": [
+            482.05,
+            493.62,
+            490.82
+          ],
+          "alloc_trials": [
+            142.32,
+            158.4,
+            156.57
+          ],
+          "mspt_trials": [
+            5.713,
+            5.353,
+            5.287
+          ]
+        },
+        "dimension_change": {
+          "avgFps": 1963.39,
+          "fps1Low": 322.87,
+          "fps01Low": 98.563,
+          "minFrameFps": 16.053,
+          "meanMs": 0.509,
+          "p95Ms": 1.131,
+          "p99Ms": 1.713,
+          "extractPreMs": 0.115,
+          "renderCpuMs": 0.249,
+          "blitSubmitPresentMs": 0.146,
+          "clientMsptMean": 0.652,
+          "serverMsptMean": 4.334,
+          "serverMsptP95": 7.863,
+          "renderAllocMbSec": 236.84,
+          "serverAllocMbSec": 35.85,
+          "gcCount": 28,
+          "gcMs": 212.667,
+          "peakHeapMb": 1609.667,
+          "switchLatencyMs": 67.003,
+          "avgFps_trials": [
+            1989.82,
+            1940.3,
+            1960.05
+          ],
+          "fps1Low_trials": [
+            334.82,
+            320.74,
+            313.05
+          ],
+          "alloc_trials": [
+            228.58,
+            242.91,
+            239.03
+          ],
+          "mspt_trials": [
+            4.328,
+            4.325,
+            4.348
+          ]
+        },
+        "menus_inventory": {
+          "avgFps": 651.183,
+          "fps1Low": 211.02,
+          "fps01Low": 79.383,
+          "minFrameFps": 31.917,
+          "meanMs": 1.538,
+          "p95Ms": 2.247,
+          "p99Ms": 3.019,
+          "extractPreMs": 0.334,
+          "renderCpuMs": 1.1,
+          "blitSubmitPresentMs": 0.104,
+          "clientMsptMean": 0.717,
+          "serverMsptMean": 6.165,
+          "serverMsptP95": 8.315,
+          "renderAllocMbSec": 460.917,
+          "serverAllocMbSec": 27.65,
+          "gcCount": 14.333,
+          "gcMs": 69.667,
+          "peakHeapMb": 1648,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            621.37,
+            679.38,
+            652.8
+          ],
+          "fps1Low_trials": [
+            222.63,
+            199.06,
+            211.37
+          ],
+          "alloc_trials": [
+            450.49,
+            470.22,
+            462.04
+          ],
+          "mspt_trials": [
+            6.018,
+            5.926,
+            6.552
+          ]
+        }
+      }
+    },
+    "stack_v3": {
+      "top": {
+        "titleReadyMs": 11987.33,
+        "worldCreateFirstFrameMs": -1.0,
+        "joinToChunksDoneSec": 1.34,
+        "netherSwitchMs": 53.83,
+        "endSwitchMs": 50.02,
+        "overworldSwitchMs": 50.19
+      },
+      "stages": {
+        "warmup": {
+          "avgFps": 909.457,
+          "fps1Low": 94.017,
+          "fps01Low": 24.367,
+          "minFrameFps": 3.093,
+          "meanMs": 1.1,
+          "p95Ms": 2.036,
+          "p99Ms": 4.698,
+          "extractPreMs": 0.283,
+          "renderCpuMs": 0.73,
+          "blitSubmitPresentMs": 0.087,
+          "clientMsptMean": 1.172,
+          "serverMsptMean": 7.57,
+          "serverMsptP95": 19.209,
+          "renderAllocMbSec": 155.47,
+          "serverAllocMbSec": 34.36,
+          "gcCount": 43,
+          "gcMs": 239,
+          "peakHeapMb": 940,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            923.78,
+            886.86,
+            917.73
+          ],
+          "fps1Low_trials": [
+            94.32,
+            89.1,
+            98.63
+          ],
+          "alloc_trials": [
+            158.37,
+            151.63,
+            156.41
+          ],
+          "mspt_trials": [
+            7.876,
+            7.528,
+            7.305
+          ]
+        },
+        "walk_explore": {
+          "avgFps": 3080.477,
+          "fps1Low": 404.43,
+          "fps01Low": 130.213,
+          "minFrameFps": 40.777,
+          "meanMs": 0.325,
+          "p95Ms": 0.465,
+          "p99Ms": 1.307,
+          "extractPreMs": 0.11,
+          "renderCpuMs": 0.156,
+          "blitSubmitPresentMs": 0.058,
+          "clientMsptMean": 1.014,
+          "serverMsptMean": 7.0,
+          "serverMsptP95": 11.828,
+          "renderAllocMbSec": 225.163,
+          "serverAllocMbSec": 30.537,
+          "gcCount": 35.667,
+          "gcMs": 140.667,
+          "peakHeapMb": 939.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            3068.46,
+            3053.27,
+            3119.7
+          ],
+          "fps1Low_trials": [
+            408.34,
+            393.74,
+            411.21
+          ],
+          "alloc_trials": [
+            219.62,
+            226.11,
+            229.76
+          ],
+          "mspt_trials": [
+            7.201,
+            6.802,
+            6.998
+          ]
+        },
+        "fly_explore": {
+          "avgFps": 2248.67,
+          "fps1Low": 400.187,
+          "fps01Low": 140.683,
+          "minFrameFps": 70.92,
+          "meanMs": 0.445,
+          "p95Ms": 0.714,
+          "p99Ms": 1.317,
+          "extractPreMs": 0.115,
+          "renderCpuMs": 0.268,
+          "blitSubmitPresentMs": 0.062,
+          "clientMsptMean": 0.747,
+          "serverMsptMean": 7.067,
+          "serverMsptP95": 11.784,
+          "renderAllocMbSec": 149.7,
+          "serverAllocMbSec": 41.923,
+          "gcCount": 28.667,
+          "gcMs": 152,
+          "peakHeapMb": 1108.333,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2249.31,
+            2233.2,
+            2263.5
+          ],
+          "fps1Low_trials": [
+            404.16,
+            384.22,
+            412.18
+          ],
+          "alloc_trials": [
+            147.97,
+            150.33,
+            150.8
+          ],
+          "mspt_trials": [
+            6.8,
+            7.409,
+            6.992
+          ]
+        },
+        "fast_travel": {
+          "avgFps": 2251.89,
+          "fps1Low": 301.793,
+          "fps01Low": 94.567,
+          "minFrameFps": 58.533,
+          "meanMs": 0.444,
+          "p95Ms": 0.753,
+          "p99Ms": 1.735,
+          "extractPreMs": 0.121,
+          "renderCpuMs": 0.256,
+          "blitSubmitPresentMs": 0.066,
+          "clientMsptMean": 0.637,
+          "serverMsptMean": 8.214,
+          "serverMsptP95": 14.27,
+          "renderAllocMbSec": 177.693,
+          "serverAllocMbSec": 77.563,
+          "gcCount": 54.667,
+          "gcMs": 362.667,
+          "peakHeapMb": 1233.333,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2230.08,
+            2256.37,
+            2269.22
+          ],
+          "fps1Low_trials": [
+            309.75,
+            293.92,
+            301.71
+          ],
+          "alloc_trials": [
+            176.22,
+            178.38,
+            178.48
+          ],
+          "mspt_trials": [
+            7.853,
+            8.556,
+            8.232
+          ]
+        },
+        "break_place_blocks": {
+          "avgFps": 3163.9,
+          "fps1Low": 427.783,
+          "fps01Low": 130.633,
+          "minFrameFps": 30.78,
+          "meanMs": 0.316,
+          "p95Ms": 0.452,
+          "p99Ms": 1.213,
+          "extractPreMs": 0.098,
+          "renderCpuMs": 0.16,
+          "blitSubmitPresentMs": 0.058,
+          "clientMsptMean": 1.063,
+          "serverMsptMean": 6.549,
+          "serverMsptP95": 9.983,
+          "renderAllocMbSec": 194.67,
+          "serverAllocMbSec": 45.033,
+          "gcCount": 18.333,
+          "gcMs": 139.333,
+          "peakHeapMb": 1344.333,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            3154.72,
+            3148.88,
+            3188.1
+          ],
+          "fps1Low_trials": [
+            429.55,
+            414.8,
+            439.0
+          ],
+          "alloc_trials": [
+            185.39,
+            198.92,
+            199.7
+          ],
+          "mspt_trials": [
+            6.778,
+            6.434,
+            6.436
+          ]
+        },
+        "combat_mobs": {
+          "avgFps": 1778.417,
+          "fps1Low": 300.923,
+          "fps01Low": 122.567,
+          "minFrameFps": 55.077,
+          "meanMs": 0.569,
+          "p95Ms": 1.062,
+          "p99Ms": 2.029,
+          "extractPreMs": 0.184,
+          "renderCpuMs": 0.321,
+          "blitSubmitPresentMs": 0.064,
+          "clientMsptMean": 1.015,
+          "serverMsptMean": 7.117,
+          "serverMsptP95": 10.301,
+          "renderAllocMbSec": 270.607,
+          "serverAllocMbSec": 36.897,
+          "gcCount": 16.333,
+          "gcMs": 79,
+          "peakHeapMb": 1412.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1526.3,
+            1832.47,
+            1976.48
+          ],
+          "fps1Low_trials": [
+            280.11,
+            299.69,
+            322.97
+          ],
+          "alloc_trials": [
+            248.17,
+            287.25,
+            276.4
+          ],
+          "mspt_trials": [
+            7.137,
+            7.082,
+            7.131
+          ]
+        },
+        "village_passthrough": {
+          "avgFps": 1466.217,
+          "fps1Low": 323.717,
+          "fps01Low": 166.723,
+          "minFrameFps": 97.18,
+          "meanMs": 0.683,
+          "p95Ms": 1.301,
+          "p99Ms": 2.191,
+          "extractPreMs": 0.169,
+          "renderCpuMs": 0.454,
+          "blitSubmitPresentMs": 0.06,
+          "clientMsptMean": 0.848,
+          "serverMsptMean": 5.338,
+          "serverMsptP95": 8.101,
+          "renderAllocMbSec": 241.523,
+          "serverAllocMbSec": 31.293,
+          "gcCount": 14.333,
+          "gcMs": 64,
+          "peakHeapMb": 1469.333,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1487.64,
+            1506.03,
+            1404.98
+          ],
+          "fps1Low_trials": [
+            327.93,
+            328.65,
+            314.57
+          ],
+          "alloc_trials": [
+            239.04,
+            246.61,
+            238.92
+          ],
+          "mspt_trials": [
+            5.297,
+            5.512,
+            5.206
+          ]
+        },
+        "redstone_pistons": {
+          "avgFps": 2717.733,
+          "fps1Low": 492.007,
+          "fps01Low": 180.913,
+          "minFrameFps": 60.9,
+          "meanMs": 0.368,
+          "p95Ms": 0.509,
+          "p99Ms": 1.256,
+          "extractPreMs": 0.114,
+          "renderCpuMs": 0.196,
+          "blitSubmitPresentMs": 0.058,
+          "clientMsptMean": 0.899,
+          "serverMsptMean": 5.273,
+          "serverMsptP95": 7.533,
+          "renderAllocMbSec": 184.003,
+          "serverAllocMbSec": 32.907,
+          "gcCount": 10,
+          "gcMs": 48.667,
+          "peakHeapMb": 1478,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2801.65,
+            2698.96,
+            2652.59
+          ],
+          "fps1Low_trials": [
+            499.69,
+            487.53,
+            488.8
+          ],
+          "alloc_trials": [
+            156.14,
+            212.89,
+            182.98
+          ],
+          "mspt_trials": [
+            5.265,
+            5.42,
+            5.134
+          ]
+        },
+        "dimension_change": {
+          "avgFps": 2626.257,
+          "fps1Low": 393.067,
+          "fps01Low": 111.857,
+          "minFrameFps": 25.43,
+          "meanMs": 0.381,
+          "p95Ms": 0.901,
+          "p99Ms": 1.229,
+          "extractPreMs": 0.092,
+          "renderCpuMs": 0.229,
+          "blitSubmitPresentMs": 0.06,
+          "clientMsptMean": 0.657,
+          "serverMsptMean": 4.238,
+          "serverMsptP95": 7.771,
+          "renderAllocMbSec": 205.233,
+          "serverAllocMbSec": 34.08,
+          "gcCount": 22,
+          "gcMs": 179.667,
+          "peakHeapMb": 1514.667,
+          "switchLatencyMs": 53.83,
+          "avgFps_trials": [
+            2617.29,
+            2655.73,
+            2605.75
+          ],
+          "fps1Low_trials": [
+            396.72,
+            389.21,
+            393.27
+          ],
+          "alloc_trials": [
+            203.17,
+            209.95,
+            202.58
+          ],
+          "mspt_trials": [
+            4.324,
+            4.199,
+            4.191
+          ]
+        },
+        "menus_inventory": {
+          "avgFps": 810.663,
+          "fps1Low": 228.437,
+          "fps01Low": 80.25,
+          "minFrameFps": 28.27,
+          "meanMs": 1.234,
+          "p95Ms": 1.733,
+          "p99Ms": 2.589,
+          "extractPreMs": 0.299,
+          "renderCpuMs": 0.848,
+          "blitSubmitPresentMs": 0.087,
+          "clientMsptMean": 0.764,
+          "serverMsptMean": 6.017,
+          "serverMsptP95": 7.99,
+          "renderAllocMbSec": 307.343,
+          "serverAllocMbSec": 25.337,
+          "gcCount": 11.667,
+          "gcMs": 54.333,
+          "peakHeapMb": 1625.333,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            802.88,
+            825.4,
+            803.71
+          ],
+          "fps1Low_trials": [
+            218.4,
+            247.23,
+            219.68
+          ],
+          "alloc_trials": [
+            299.56,
+            315.5,
+            306.97
+          ],
+          "mspt_trials": [
+            6.204,
+            5.787,
+            6.059
+          ]
+        }
+      }
+    }
+  },
+  "mp_client": {
+    "vanilla_fapi": {
+      "top": {
+        "titleReadyMs": 10831.0,
+        "worldCreateFirstFrameMs": -1.0,
+        "joinToChunksDoneSec": 1.1,
+        "netherSwitchMs": 35.31,
+        "endSwitchMs": -1.0,
+        "overworldSwitchMs": -1.0
+      },
+      "stages": {
+        "mp_warmup": {
+          "avgFps": 451.97,
+          "fps1Low": 61.777,
+          "fps01Low": 16.903,
+          "minFrameFps": 3.207,
+          "meanMs": 2.217,
+          "p95Ms": 4.242,
+          "p99Ms": 7.811,
+          "extractPreMs": 0.53,
+          "renderCpuMs": 1.544,
+          "blitSubmitPresentMs": 0.143,
+          "clientMsptMean": 1.689,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 430.757,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 70,
+          "gcMs": 207.667,
+          "peakHeapMb": 581.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            429.64,
+            478.17,
+            448.1
+          ],
+          "fps1Low_trials": [
+            61.23,
+            66.27,
+            57.83
+          ],
+          "alloc_trials": [
+            472.74,
+            425.76,
+            393.77
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_fly_explore": {
+          "avgFps": 1591.503,
+          "fps1Low": 225.857,
+          "fps01Low": 86.707,
+          "minFrameFps": 28.187,
+          "meanMs": 0.628,
+          "p95Ms": 0.942,
+          "p99Ms": 2.492,
+          "extractPreMs": 0.115,
+          "renderCpuMs": 0.308,
+          "blitSubmitPresentMs": 0.205,
+          "clientMsptMean": 1.136,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 385.647,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 48,
+          "gcMs": 117,
+          "peakHeapMb": 600,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1594.84,
+            1581.3,
+            1598.37
+          ],
+          "fps1Low_trials": [
+            233.81,
+            219.35,
+            224.41
+          ],
+          "alloc_trials": [
+            385.08,
+            385.52,
+            386.34
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_fast_travel": {
+          "avgFps": 1593.913,
+          "fps1Low": 215.037,
+          "fps01Low": 117.633,
+          "minFrameFps": 75.653,
+          "meanMs": 0.627,
+          "p95Ms": 1.116,
+          "p99Ms": 2.981,
+          "extractPreMs": 0.113,
+          "renderCpuMs": 0.343,
+          "blitSubmitPresentMs": 0.171,
+          "clientMsptMean": 1.019,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 356.657,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 61.667,
+          "gcMs": 166,
+          "peakHeapMb": 639.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1586.75,
+            1603.64,
+            1591.35
+          ],
+          "fps1Low_trials": [
+            221.78,
+            212.11,
+            211.22
+          ],
+          "alloc_trials": [
+            358.78,
+            358.45,
+            352.74
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_break_place": {
+          "avgFps": 2320.857,
+          "fps1Low": 347.777,
+          "fps01Low": 123.993,
+          "minFrameFps": 29.557,
+          "meanMs": 0.431,
+          "p95Ms": 0.577,
+          "p99Ms": 1.704,
+          "extractPreMs": 0.095,
+          "renderCpuMs": 0.183,
+          "blitSubmitPresentMs": 0.153,
+          "clientMsptMean": 1.378,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 261.087,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 20.333,
+          "gcMs": 43.667,
+          "peakHeapMb": 665.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2294.37,
+            2284.31,
+            2383.89
+          ],
+          "fps1Low_trials": [
+            330.08,
+            349.37,
+            363.88
+          ],
+          "alloc_trials": [
+            257.3,
+            257.94,
+            268.02
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_redstone": {
+          "avgFps": 1876.773,
+          "fps1Low": 394.757,
+          "fps01Low": 217.95,
+          "minFrameFps": 108.407,
+          "meanMs": 0.533,
+          "p95Ms": 0.7,
+          "p99Ms": 1.848,
+          "extractPreMs": 0.1,
+          "renderCpuMs": 0.294,
+          "blitSubmitPresentMs": 0.139,
+          "clientMsptMean": 1.145,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 484.093,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 41.333,
+          "gcMs": 79.667,
+          "peakHeapMb": 680.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1837.77,
+            1853.61,
+            1938.94
+          ],
+          "fps1Low_trials": [
+            391.18,
+            390.88,
+            402.21
+          ],
+          "alloc_trials": [
+            481.81,
+            473.85,
+            496.62
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_dimension_nether": {
+          "avgFps": 1988.473,
+          "fps1Low": 374.74,
+          "fps01Low": 114.52,
+          "minFrameFps": 23.187,
+          "meanMs": 0.503,
+          "p95Ms": 0.689,
+          "p99Ms": 1.477,
+          "extractPreMs": 0.095,
+          "renderCpuMs": 0.238,
+          "blitSubmitPresentMs": 0.169,
+          "clientMsptMean": 0.783,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 423.75,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 36.667,
+          "gcMs": 81.667,
+          "peakHeapMb": 699.667,
+          "switchLatencyMs": 35.307,
+          "avgFps_trials": [
+            1977.26,
+            2007.2,
+            1980.96
+          ],
+          "fps1Low_trials": [
+            367.41,
+            379.78,
+            377.03
+          ],
+          "alloc_trials": [
+            420.16,
+            423.66,
+            427.43
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "stack_no_ijwfps": {
+      "top": {
+        "titleReadyMs": 11530.67,
+        "worldCreateFirstFrameMs": -1.0,
+        "joinToChunksDoneSec": 0.81,
+        "netherSwitchMs": 82.3,
+        "endSwitchMs": -1.0,
+        "overworldSwitchMs": -1.0
+      },
+      "stages": {
+        "mp_warmup": {
+          "avgFps": 649.3,
+          "fps1Low": 59.697,
+          "fps01Low": 15.093,
+          "minFrameFps": 3.663,
+          "meanMs": 1.542,
+          "p95Ms": 2.933,
+          "p99Ms": 6.494,
+          "extractPreMs": 0.435,
+          "renderCpuMs": 0.987,
+          "blitSubmitPresentMs": 0.12,
+          "clientMsptMean": 1.371,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 307.81,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 46,
+          "gcMs": 187,
+          "peakHeapMb": 658.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            655.44,
+            672.9,
+            619.56
+          ],
+          "fps1Low_trials": [
+            60.74,
+            65.57,
+            52.78
+          ],
+          "alloc_trials": [
+            305.67,
+            314.6,
+            303.16
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_fly_explore": {
+          "avgFps": 1818.38,
+          "fps1Low": 281.073,
+          "fps01Low": 123.893,
+          "minFrameFps": 50.857,
+          "meanMs": 0.55,
+          "p95Ms": 0.882,
+          "p99Ms": 2.123,
+          "extractPreMs": 0.154,
+          "renderCpuMs": 0.187,
+          "blitSubmitPresentMs": 0.209,
+          "clientMsptMean": 0.98,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 148.23,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 23.333,
+          "gcMs": 82.667,
+          "peakHeapMb": 648,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1826.13,
+            1805.72,
+            1823.29
+          ],
+          "fps1Low_trials": [
+            292.75,
+            268.64,
+            281.83
+          ],
+          "alloc_trials": [
+            144.15,
+            147.5,
+            153.04
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_fast_travel": {
+          "avgFps": 1860.553,
+          "fps1Low": 288.473,
+          "fps01Low": 158.92,
+          "minFrameFps": 105.41,
+          "meanMs": 0.538,
+          "p95Ms": 0.924,
+          "p99Ms": 2.294,
+          "extractPreMs": 0.154,
+          "renderCpuMs": 0.19,
+          "blitSubmitPresentMs": 0.194,
+          "clientMsptMean": 0.908,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 176.183,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 47,
+          "gcMs": 140,
+          "peakHeapMb": 647,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            1863.12,
+            1816.1,
+            1902.44
+          ],
+          "fps1Low_trials": [
+            313.79,
+            253.48,
+            298.15
+          ],
+          "alloc_trials": [
+            172.61,
+            174.35,
+            181.59
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_break_place": {
+          "avgFps": 2208.323,
+          "fps1Low": 336.19,
+          "fps01Low": 138.303,
+          "minFrameFps": 47.617,
+          "meanMs": 0.453,
+          "p95Ms": 0.664,
+          "p99Ms": 1.646,
+          "extractPreMs": 0.131,
+          "renderCpuMs": 0.173,
+          "blitSubmitPresentMs": 0.149,
+          "clientMsptMean": 1.201,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 158.35,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 17.667,
+          "gcMs": 53.333,
+          "peakHeapMb": 668,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2251.59,
+            2190.69,
+            2182.69
+          ],
+          "fps1Low_trials": [
+            342.94,
+            337.56,
+            328.07
+          ],
+          "alloc_trials": [
+            154.99,
+            152.83,
+            167.23
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_redstone": {
+          "avgFps": 2203.517,
+          "fps1Low": 472.493,
+          "fps01Low": 220.903,
+          "minFrameFps": 92.127,
+          "meanMs": 0.454,
+          "p95Ms": 0.628,
+          "p99Ms": 1.346,
+          "extractPreMs": 0.111,
+          "renderCpuMs": 0.181,
+          "blitSubmitPresentMs": 0.162,
+          "clientMsptMean": 0.896,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 141.957,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 16.333,
+          "gcMs": 41,
+          "peakHeapMb": 686.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2230.94,
+            2181.56,
+            2198.05
+          ],
+          "fps1Low_trials": [
+            484.11,
+            466.45,
+            466.92
+          ],
+          "alloc_trials": [
+            136.18,
+            138.98,
+            150.71
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_dimension_nether": {
+          "avgFps": 2610.23,
+          "fps1Low": 450.68,
+          "fps01Low": 129.717,
+          "minFrameFps": 14.887,
+          "meanMs": 0.383,
+          "p95Ms": 0.616,
+          "p99Ms": 1.12,
+          "extractPreMs": 0.097,
+          "renderCpuMs": 0.106,
+          "blitSubmitPresentMs": 0.18,
+          "clientMsptMean": 0.722,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 150.943,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 20.667,
+          "gcMs": 60.667,
+          "peakHeapMb": 729,
+          "switchLatencyMs": 82.3,
+          "avgFps_trials": [
+            2662.82,
+            2593.12,
+            2574.75
+          ],
+          "fps1Low_trials": [
+            449.31,
+            456.01,
+            446.72
+          ],
+          "alloc_trials": [
+            151.54,
+            150.8,
+            150.49
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "stack_v3": {
+      "top": {
+        "titleReadyMs": 12174.33,
+        "worldCreateFirstFrameMs": -1.0,
+        "joinToChunksDoneSec": 1.1,
+        "netherSwitchMs": 53.06,
+        "endSwitchMs": -1.0,
+        "overworldSwitchMs": -1.0
+      },
+      "stages": {
+        "mp_warmup": {
+          "avgFps": 849.633,
+          "fps1Low": 70.983,
+          "fps01Low": 15.65,
+          "minFrameFps": 3.513,
+          "meanMs": 1.177,
+          "p95Ms": 2.209,
+          "p99Ms": 5.31,
+          "extractPreMs": 0.335,
+          "renderCpuMs": 0.748,
+          "blitSubmitPresentMs": 0.094,
+          "clientMsptMean": 1.318,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 157.153,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 29,
+          "gcMs": 134.333,
+          "peakHeapMb": 605.333,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            839.31,
+            851.53,
+            858.06
+          ],
+          "fps1Low_trials": [
+            71.83,
+            68.72,
+            72.4
+          ],
+          "alloc_trials": [
+            154.13,
+            158.99,
+            158.34
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_fly_explore": {
+          "avgFps": 2150.217,
+          "fps1Low": 309.38,
+          "fps01Low": 124.627,
+          "minFrameFps": 44.377,
+          "meanMs": 0.465,
+          "p95Ms": 0.788,
+          "p99Ms": 1.797,
+          "extractPreMs": 0.135,
+          "renderCpuMs": 0.265,
+          "blitSubmitPresentMs": 0.065,
+          "clientMsptMean": 1.019,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 148.93,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 19.333,
+          "gcMs": 69.667,
+          "peakHeapMb": 629.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2166.66,
+            2147.79,
+            2136.2
+          ],
+          "fps1Low_trials": [
+            314.99,
+            308.32,
+            304.83
+          ],
+          "alloc_trials": [
+            150.65,
+            147.82,
+            148.32
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_fast_travel": {
+          "avgFps": 2334.233,
+          "fps1Low": 332.78,
+          "fps01Low": 163.9,
+          "minFrameFps": 88.08,
+          "meanMs": 0.428,
+          "p95Ms": 0.754,
+          "p99Ms": 1.815,
+          "extractPreMs": 0.124,
+          "renderCpuMs": 0.238,
+          "blitSubmitPresentMs": 0.067,
+          "clientMsptMean": 0.873,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 175.297,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 34,
+          "gcMs": 105.667,
+          "peakHeapMb": 698.333,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2356.77,
+            2309.23,
+            2336.7
+          ],
+          "fps1Low_trials": [
+            346.04,
+            313.79,
+            338.51
+          ],
+          "alloc_trials": [
+            176.12,
+            174.45,
+            175.32
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_break_place": {
+          "avgFps": 3043.28,
+          "fps1Low": 382.153,
+          "fps01Low": 140.373,
+          "minFrameFps": 55.107,
+          "meanMs": 0.329,
+          "p95Ms": 0.486,
+          "p99Ms": 1.398,
+          "extractPreMs": 0.102,
+          "renderCpuMs": 0.167,
+          "blitSubmitPresentMs": 0.06,
+          "clientMsptMean": 1.217,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 187.627,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 17.667,
+          "gcMs": 49.667,
+          "peakHeapMb": 696,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2945.24,
+            3071.63,
+            3112.97
+          ],
+          "fps1Low_trials": [
+            343.74,
+            400.18,
+            402.54
+          ],
+          "alloc_trials": [
+            181.47,
+            186.6,
+            194.81
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_redstone": {
+          "avgFps": 2808.16,
+          "fps1Low": 504.62,
+          "fps01Low": 194.937,
+          "minFrameFps": 114.197,
+          "meanMs": 0.356,
+          "p95Ms": 0.522,
+          "p99Ms": 1.243,
+          "extractPreMs": 0.097,
+          "renderCpuMs": 0.2,
+          "blitSubmitPresentMs": 0.059,
+          "clientMsptMean": 0.94,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 172.647,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 15,
+          "gcMs": 33.333,
+          "peakHeapMb": 725.667,
+          "switchLatencyMs": -1.0,
+          "avgFps_trials": [
+            2748.24,
+            2794.47,
+            2881.77
+          ],
+          "fps1Low_trials": [
+            476.55,
+            487.02,
+            550.29
+          ],
+          "alloc_trials": [
+            160.8,
+            181.46,
+            175.68
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "mp_dimension_nether": {
+          "avgFps": 3322.187,
+          "fps1Low": 503.903,
+          "fps01Low": 139.293,
+          "minFrameFps": 27.037,
+          "meanMs": 0.301,
+          "p95Ms": 0.516,
+          "p99Ms": 1.033,
+          "extractPreMs": 0.076,
+          "renderCpuMs": 0.169,
+          "blitSubmitPresentMs": 0.056,
+          "clientMsptMean": 0.738,
+          "serverMsptMean": 0.0,
+          "serverMsptP95": 0.0,
+          "renderAllocMbSec": 163.827,
+          "serverAllocMbSec": -1.0,
+          "gcCount": 14.667,
+          "gcMs": 45,
+          "peakHeapMb": 739.667,
+          "switchLatencyMs": 53.06,
+          "avgFps_trials": [
+            3310.9,
+            3328.7,
+            3326.96
+          ],
+          "fps1Low_trials": [
+            506.29,
+            499.63,
+            505.79
+          ],
+          "alloc_trials": [
+            163.81,
+            167.45,
+            160.22
+          ],
+          "mspt_trials": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      }
+    }
+  }
+}

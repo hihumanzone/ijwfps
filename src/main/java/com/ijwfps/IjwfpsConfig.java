@@ -26,6 +26,11 @@ public final class IjwfpsConfig {
     public static final boolean BAD_OPTIMIZATIONS_LOADED;
     public static final boolean SODIUM_EXTRA_LOADED;
     public static final boolean SCALABLE_LUX_LOADED;
+    public static final boolean BBE_LOADED;
+    public static final boolean KRYPTON_LOADED;
+
+    public static final boolean VULKAN_CHECKPOINTS_ENABLED = Boolean.getBoolean("ijwfps.vulkanCheckpoints");
+    public static final boolean CONSERVATIVE_BARRIERS = Boolean.getBoolean("ijwfps.conservativeBarriers");
 
     private static final Set<String> DISABLED_MODULES = ConcurrentHashMap.newKeySet();
 
@@ -41,20 +46,31 @@ public final class IjwfpsConfig {
         BAD_OPTIMIZATIONS_LOADED = loader.isModLoaded("badoptimizations");
         SODIUM_EXTRA_LOADED = loader.isModLoaded("sodium-extra");
         SCALABLE_LUX_LOADED = loader.isModLoaded("scalablelux") || loader.isModLoaded("starlight");
+        BBE_LOADED = loader.isModLoaded("betterblockentities");
+        KRYPTON_LOADED = loader.isModLoaded("krypton");
     }
 
     private IjwfpsConfig() {}
 
     /**
      * Checks whether a given optimization module/mixin is enabled.
-     * Supports disabling either an entire package prefix (e.g. {@code vulkan}, {@code lighting})
-     * or a specific simple mixin class name.
+     * Supports disabling either an entire package prefix (e.g. {@code vulkan}, {@code lighting},
+     * {@code compat.lithium}) or a specific simple mixin class name.
      */
     public static boolean isModuleEnabled(String category, String simpleName) {
+        return isModuleEnabled(category, category, simpleName);
+    }
+
+    /**
+     * Checks whether a given mixin is enabled across its top-level category, sub-category path
+     * (e.g. {@code compat.sodium}), and simple class name.
+     */
+    public static boolean isModuleEnabled(String category, String subCategory, String simpleName) {
         if (Boolean.getBoolean("ijwfps.disableAll")) {
             return false;
         }
         if (Boolean.getBoolean("ijwfps.disable." + category)
+                || (subCategory != null && !subCategory.isEmpty() && Boolean.getBoolean("ijwfps.disable." + subCategory))
                 || Boolean.getBoolean("ijwfps.disable." + simpleName)) {
             DISABLED_MODULES.add(category + "." + simpleName);
             return false;
@@ -64,6 +80,13 @@ public final class IjwfpsConfig {
             return false;
         }
         return true;
+    }
+
+    /**
+     * Checks an explicit runtime feature toggle controlled by {@code -Dijwfps.disable.<feature>=true}.
+     */
+    public static boolean isFeatureEnabled(String feature) {
+        return !Boolean.getBoolean("ijwfps.disableAll") && !Boolean.getBoolean("ijwfps.disable." + feature);
     }
 
     public static Set<String> getDisabledModules() {

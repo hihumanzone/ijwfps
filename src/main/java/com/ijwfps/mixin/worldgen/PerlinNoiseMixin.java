@@ -5,23 +5,24 @@ import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
 import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
 import net.minecraft.world.level.levelgen.synth.PerlinNoise;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.Overwrite;
 
 /**
  * Replaces {@link PerlinNoise#addToVolume} with Y/Z table hoisting and flattened gradient LUTs.
  */
 @Mixin(PerlinNoise.class)
 public abstract class PerlinNoiseMixin {
-    @Inject(method = "addToVolume", at = @At("HEAD"), cancellable = true)
-    private void ijwfps$addToVolumeFast(
+    /**
+     * @author IJWFPS
+     * @reason Eliminate per-volume CallbackInfo allocation and hoist Perlin gradient table lookup.
+     */
+    @Overwrite
+    public void addToVolume(
             DensityBuffer buffer,
             DensityVolume volume,
             double horizontalScale,
             double verticalScale,
-            float factor,
-            CallbackInfo ci
+            float factor
     ) {
         GradientNoiseAccessor acc = (GradientNoiseAccessor) (Object) this;
         PerlinTables.addToVolume(
@@ -35,6 +36,5 @@ public abstract class PerlinNoiseMixin {
                 verticalScale,
                 factor
         );
-        ci.cancel();
     }
 }

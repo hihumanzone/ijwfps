@@ -45,6 +45,9 @@ public abstract class ModelPartRenderFastMixin {
     private ModelPart[] ijwfps$childArray;
 
     @Unique
+    private Map<String, ModelPart> ijwfps$cachedChildrenMap;
+
+    @Unique
     private int ijwfps$cachedChildCount = -1;
 
     @Unique
@@ -79,9 +82,12 @@ public abstract class ModelPartRenderFastMixin {
         }
         if (childCount > 0) {
             ModelPart[] childrenArr = this.ijwfps$childArray;
-            if (childrenArr == null || this.ijwfps$cachedChildCount != childCount) {
+            if (childrenArr == null
+                    || this.ijwfps$cachedChildCount != childCount
+                    || this.ijwfps$cachedChildrenMap != this.children) {
                 childrenArr = this.children.values().toArray(IJWFPS_NO_CHILDREN);
                 this.ijwfps$childArray = childrenArr;
+                this.ijwfps$cachedChildrenMap = this.children;
                 this.ijwfps$cachedChildCount = childrenArr.length;
             }
             for (int i = 0; i < childrenArr.length; i++) {

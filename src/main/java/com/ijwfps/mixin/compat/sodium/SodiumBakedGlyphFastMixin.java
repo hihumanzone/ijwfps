@@ -1,6 +1,7 @@
 package com.ijwfps.mixin.compat.sodium;
 
 import com.ijwfps.core.render.DirectBufferBuilderAccess;
+import com.ijwfps.core.render.IjwfpsFastGlyphRenderBridge;
 import com.ijwfps.core.render.RenderThreadStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.caffeinemc.mods.sodium.api.math.MatrixHelper;
@@ -10,6 +11,8 @@ import net.caffeinemc.mods.sodium.api.vertex.format.common.GlyphVertex;
 import net.caffeinemc.mods.sodium.client.render.vertex.VertexConsumerUtils;
 import net.minecraft.client.gui.font.glyphs.BakedSheetGlyph;
 import net.minecraft.client.gui.font.glyphs.BakedSheetGlyph.EffectInstance;
+import net.minecraft.client.gui.font.glyphs.BakedSheetGlyph.GlyphInstance;
+import net.minecraft.network.chat.Style;
 import org.joml.Matrix4fc;
 import org.lwjgl.system.MemoryStack;
 import org.spongepowered.asm.mixin.Final;
@@ -19,12 +22,16 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 
 /**
- * Supersedes Sodium's cancellable {@code @Inject} hooks in {@code BakedGlyphMixin} at priority
- * 1100, eliminating ~630 MB / 15s {@code CallbackInfo} and per-glyph {@code MemoryStack.stackPush()}
- * allocations in text/sign-heavy scenes while writing directly into {@code ByteBufferBuilder}.
+ * Eliminates the ~1.66 GB/Tour {@code CallbackInfo} collision with Sodium's {@code BakedGlyphMixin}
+ * (which injects cancellably into {@code BakedSheetGlyph.render} and {@code buildEffect}) by
+ * overwriting the upstream callers {@link BakedSheetGlyph#renderChar} and
+ * {@link BakedSheetGlyph#renderEffect}. Resolves {@link VertexBufferWriter} and reserves direct
+ * buffer memory once across all 1-4 shadow/bold quads per glyph.
  */
 @Mixin(value = BakedSheetGlyph.class, priority = 1100)
-public abstract class SodiumBakedGlyphFastMixin {
+public abstract class SodiumBakedGlyphFastMixin implements IjwfpsFastGlyphRenderBridge {
+    private static final int GLYPH_QUAD_BYTES = 112;
+
     @Shadow
     @Final
     private float left;
@@ -74,74 +81,100 @@ public abstract class SodiumBakedGlyphFastMixin {
 
     /**
      * @author IJWFPS
-     * @reason Eliminate per-glyph CallbackInfo and MemoryStack.stackPush() overhead.
+     * @reason Bypass Sodium's cancellable render()/buildEffect() hooks and reserve once per glyph.
      */
     @Overwrite
-    private void render(
-            boolean italic,
+    private void renderChar(
+            GlyphInstance glyphInstance, Matrix4fc pose, VertexConsumer buffer, int packedLightCoords, boolean flat) {
+        this.ijwfps$renderCharUnpacked(
+                glyphInstance.x(),
+                glyphInstance.y(),
+                glyphInstance.color(),
+                glyphInstance.shadowColor(),
+                glyphInstance.style(),
+                glyphInstance.boldOffset(),
+                glyphInstance.shadowOffset(),
+                pose,
+                buffer,
+                packedLightCoords,
+                flat);
+    }
+
+    @Override
+    public void ijwfps$renderCharUnpacked(
             float x,
             float y,
-            float z,
-            Matrix4fc pose,
-            VertexConsumer builder,
             int color,
-            boolean bold,
-            int packedLightCoords) {
-        VertexBufferWriter writer = VertexConsumerUtils.convertOrLog(builder);
-        float x0 = x + this.left;
-        float x1 = x + this.right;
-        float y0 = y + this.up;
-        float y1 = y + this.down;
+            int shadowColor,
+            Style style,
+            float boldOffset,
+            float shadowOffset,
+            Matrix4fc pose,
+            VertexConsumer buffer,
+            int packedLightCoords,
+            boolean flat) {
+        boolean italic = style.isItalic();
+        boolean bold = style.isBold();
+        boolean hasShadow = shadowColor != 0;
+        float zFighter = flat ? 0.0F : 0.001F;
         float shearY0 = italic ? this.shearTop() : 0.0F;
         float shearY1 = italic ? this.shearBottom() : 0.0F;
-        float extraThickness = extraThickness(bold);
+        float thick = extraThickness(bold);
+        float boldThick = 0.1F;
 
+        VertexBufferWriter writer = VertexConsumerUtils.convertOrLog(buffer);
         if (writer == null) {
-            builder.addVertex(pose, x0 + shearY0 - extraThickness, y0 - extraThickness, z)
-                    .setColor(color)
-                    .setUv(this.u0, this.v0)
-                    .setLight(packedLightCoords);
-            builder.addVertex(pose, x0 + shearY1 - extraThickness, y1 + extraThickness, z)
-                    .setColor(color)
-                    .setUv(this.u0, this.v1)
-                    .setLight(packedLightCoords);
-            builder.addVertex(pose, x1 + shearY1 + extraThickness, y1 + extraThickness, z)
-                    .setColor(color)
-                    .setUv(this.u1, this.v1)
-                    .setLight(packedLightCoords);
-            builder.addVertex(pose, x1 + shearY0 + extraThickness, y0 - extraThickness, z)
-                    .setColor(color)
-                    .setUv(this.u1, this.v0)
-                    .setLight(packedLightCoords);
+            float depth;
+            if (hasShadow) {
+                this.ijwfps$addPlainGlyph(
+                        buffer, pose, x + shadowOffset, y + shadowOffset, 0.0F, shearY0, shearY1, thick, shadowColor, packedLightCoords);
+                if (bold) {
+                    this.ijwfps$addPlainGlyph(
+                            buffer,
+                            pose,
+                            x + boldOffset + shadowOffset,
+                            y + shadowOffset,
+                            zFighter,
+                            shearY0,
+                            shearY1,
+                            boldThick,
+                            shadowColor,
+                            packedLightCoords);
+                }
+                depth = flat ? 0.0F : 0.03F;
+            } else {
+                depth = 0.0F;
+            }
+            this.ijwfps$addPlainGlyph(buffer, pose, x, y, depth, shearY0, shearY1, thick, color, packedLightCoords);
+            if (bold) {
+                this.ijwfps$addPlainGlyph(
+                        buffer, pose, x + boldOffset, y, depth + zFighter, shearY0, shearY1, boldThick, color, packedLightCoords);
+            }
             return;
         }
 
-        int abgr = ColorARGB.toABGR(color);
-        float ax0 = x0 + shearY0 - extraThickness;
-        float bx0 = x0 + shearY1 - extraThickness;
-        float cx1 = x1 + shearY1 + extraThickness;
-        float dx1 = x1 + shearY0 + extraThickness;
-        float ty0 = y0 - extraThickness;
-        float ty1 = y1 + extraThickness;
+        int quadCount = hasShadow ? (bold ? 4 : 2) : (bold ? 2 : 1);
+        int vertCount = quadCount << 2;
 
         if (writer instanceof DirectBufferBuilderAccess direct) {
-            long directPtr = direct.ijwfps$reserveRawDirect(4, GlyphVertex.FORMAT);
+            long directPtr = direct.ijwfps$reserveRawDirect(vertCount, GlyphVertex.FORMAT);
             if (directPtr != 0L) {
-                ijwfps$emitGlyphQuad(
+                this.ijwfps$emitAllCharQuads(
                         directPtr,
                         pose,
-                        ax0,
-                        bx0,
-                        cx1,
-                        dx1,
-                        ty0,
-                        ty1,
-                        z,
-                        abgr,
-                        this.u0,
-                        this.v0,
-                        this.u1,
-                        this.v1,
+                        x,
+                        y,
+                        color,
+                        shadowColor,
+                        hasShadow,
+                        shadowOffset,
+                        bold,
+                        boldOffset,
+                        zFighter,
+                        flat,
+                        shearY0,
+                        shearY1,
+                        thick,
                         packedLightCoords);
                 return;
             }
@@ -150,24 +183,25 @@ public abstract class SodiumBakedGlyphFastMixin {
         MemoryStack stack = RenderThreadStack.acquireStack();
         int sp = stack.getPointer();
         try {
-            long mem = stack.nmalloc(16, 112);
-            ijwfps$emitGlyphQuad(
+            long mem = stack.nmalloc(16, quadCount * GLYPH_QUAD_BYTES);
+            this.ijwfps$emitAllCharQuads(
                     mem,
                     pose,
-                    ax0,
-                    bx0,
-                    cx1,
-                    dx1,
-                    ty0,
-                    ty1,
-                    z,
-                    abgr,
-                    this.u0,
-                    this.v0,
-                    this.u1,
-                    this.v1,
+                    x,
+                    y,
+                    color,
+                    shadowColor,
+                    hasShadow,
+                    shadowOffset,
+                    bold,
+                    boldOffset,
+                    zFighter,
+                    flat,
+                    shearY0,
+                    shearY1,
+                    thick,
                     packedLightCoords);
-            writer.sodium$push(stack, mem, 4, GlyphVertex.FORMAT);
+            writer.sodium$push(stack, mem, vertCount, GlyphVertex.FORMAT);
         } finally {
             stack.setPointer(sp);
         }
@@ -175,49 +209,33 @@ public abstract class SodiumBakedGlyphFastMixin {
 
     /**
      * @author IJWFPS
-     * @reason Eliminate per-effect CallbackInfo and MemoryStack.stackPush() overhead.
+     * @reason Bypass Sodium's cancellable buildEffect() hook and reserve once per effect.
      */
     @Overwrite
-    private void buildEffect(
-            EffectInstance effect,
-            float offset,
-            float z,
-            int color,
-            VertexConsumer buffer,
-            int packedLightCoords,
-            Matrix4fc pose) {
+    private void renderEffect(
+            EffectInstance effect, Matrix4fc pose, VertexConsumer buffer, int packedLightCoords, boolean flat) {
+        float depth = flat ? 0.0F : effect.depth();
+        int shadowColor = effect.shadowColor();
+        boolean hasShadow = shadowColor != 0;
         VertexBufferWriter writer = VertexConsumerUtils.convertOrLog(buffer);
-        float x1 = effect.x0() + offset;
-        float x2 = effect.x1() + offset;
-        float h1 = effect.y1() + offset;
-        float h2 = effect.y0() + offset;
-
         if (writer == null) {
-            buffer.addVertex(pose, x1, h1, z).setColor(color).setUv(this.u0, this.v0).setLight(packedLightCoords);
-            buffer.addVertex(pose, x2, h1, z).setColor(color).setUv(this.u0, this.v1).setLight(packedLightCoords);
-            buffer.addVertex(pose, x2, h2, z).setColor(color).setUv(this.u1, this.v1).setLight(packedLightCoords);
-            buffer.addVertex(pose, x1, h2, z).setColor(color).setUv(this.u1, this.v0).setLight(packedLightCoords);
+            if (hasShadow) {
+                this.ijwfps$addPlainEffect(buffer, pose, effect, effect.shadowOffset(), depth, shadowColor, packedLightCoords);
+                depth += flat ? 0.0F : 0.03F;
+            }
+            this.ijwfps$addPlainEffect(buffer, pose, effect, 0.0F, depth, effect.color(), packedLightCoords);
             return;
         }
 
-        int abgr = ColorARGB.toABGR(color);
+        int quadCount = hasShadow ? 2 : 1;
+        int vertCount = quadCount << 2;
+        int mainAbgr = ColorARGB.toABGR(effect.color());
+
         if (writer instanceof DirectBufferBuilderAccess direct) {
-            long directPtr = direct.ijwfps$reserveRawDirect(4, GlyphVertex.FORMAT);
+            long directPtr = direct.ijwfps$reserveRawDirect(vertCount, GlyphVertex.FORMAT);
             if (directPtr != 0L) {
-                ijwfps$emitEffectQuad(
-                        directPtr,
-                        pose,
-                        x1,
-                        x2,
-                        h1,
-                        h2,
-                        z,
-                        abgr,
-                        this.u0,
-                        this.v0,
-                        this.u1,
-                        this.v1,
-                        packedLightCoords);
+                this.ijwfps$emitAllEffectQuads(
+                        directPtr, pose, effect, depth, hasShadow, shadowColor, mainAbgr, flat, packedLightCoords);
                 return;
             }
         }
@@ -225,69 +243,175 @@ public abstract class SodiumBakedGlyphFastMixin {
         MemoryStack stack = RenderThreadStack.acquireStack();
         int sp = stack.getPointer();
         try {
-            long mem = stack.nmalloc(16, 112);
-            ijwfps$emitEffectQuad(
-                    mem,
-                    pose,
-                    x1,
-                    x2,
-                    h1,
-                    h2,
-                    z,
-                    abgr,
-                    this.u0,
-                    this.v0,
-                    this.u1,
-                    this.v1,
-                    packedLightCoords);
-            writer.sodium$push(stack, mem, 4, GlyphVertex.FORMAT);
+            long mem = stack.nmalloc(16, quadCount * GLYPH_QUAD_BYTES);
+            this.ijwfps$emitAllEffectQuads(
+                    mem, pose, effect, depth, hasShadow, shadowColor, mainAbgr, flat, packedLightCoords);
+            writer.sodium$push(stack, mem, vertCount, GlyphVertex.FORMAT);
         } finally {
             stack.setPointer(sp);
         }
     }
 
     @Unique
-    private static void ijwfps$emitGlyphQuad(
+    private void ijwfps$emitAllCharQuads(
             long ptr,
             Matrix4fc pose,
-            float ax0,
-            float bx0,
-            float cx1,
-            float dx1,
-            float y0,
-            float y1,
-            float z,
-            int abgr,
-            float u0,
-            float v0,
-            float u1,
-            float v1,
+            float x,
+            float y,
+            int color,
+            int shadowColor,
+            boolean hasShadow,
+            float shadowOffset,
+            boolean bold,
+            float boldOffset,
+            float zFighter,
+            boolean flat,
+            float shearY0,
+            float shearY1,
+            float thick,
             int light) {
-        ijwfps$putTransformed(ptr, pose, ax0, y0, z, abgr, u0, v0, light);
-        ijwfps$putTransformed(ptr + 28L, pose, bx0, y1, z, abgr, u0, v1, light);
-        ijwfps$putTransformed(ptr + 56L, pose, cx1, y1, z, abgr, u1, v1, light);
-        ijwfps$putTransformed(ptr + 84L, pose, dx1, y0, z, abgr, u1, v0, light);
+        float depth;
+        if (hasShadow) {
+            int shadowAbgr = ColorARGB.toABGR(shadowColor);
+            this.ijwfps$emitGlyphAt(
+                    ptr, pose, x + shadowOffset, y + shadowOffset, 0.0F, shearY0, shearY1, thick, shadowAbgr, light);
+            ptr += GLYPH_QUAD_BYTES;
+            if (bold) {
+                this.ijwfps$emitGlyphAt(
+                        ptr,
+                        pose,
+                        x + boldOffset + shadowOffset,
+                        y + shadowOffset,
+                        zFighter,
+                        shearY0,
+                        shearY1,
+                        0.1F,
+                        shadowAbgr,
+                        light);
+                ptr += GLYPH_QUAD_BYTES;
+            }
+            depth = flat ? 0.0F : 0.03F;
+        } else {
+            depth = 0.0F;
+        }
+        int mainAbgr = ColorARGB.toABGR(color);
+        this.ijwfps$emitGlyphAt(ptr, pose, x, y, depth, shearY0, shearY1, thick, mainAbgr, light);
+        if (bold) {
+            this.ijwfps$emitGlyphAt(
+                    ptr + GLYPH_QUAD_BYTES,
+                    pose,
+                    x + boldOffset,
+                    y,
+                    depth + zFighter,
+                    shearY0,
+                    shearY1,
+                    0.1F,
+                    mainAbgr,
+                    light);
+        }
     }
 
     @Unique
-    private static void ijwfps$emitEffectQuad(
+    private void ijwfps$emitAllEffectQuads(
             long ptr,
             Matrix4fc pose,
-            float x1,
-            float x2,
-            float h1,
-            float h2,
+            EffectInstance effect,
+            float depth,
+            boolean hasShadow,
+            int shadowColor,
+            int mainAbgr,
+            boolean flat,
+            int light) {
+        if (hasShadow) {
+            int shadowAbgr = ColorARGB.toABGR(shadowColor);
+            this.ijwfps$emitEffectAt(
+                    ptr, pose, effect, effect.shadowOffset(), depth, shadowAbgr, light);
+            ptr += GLYPH_QUAD_BYTES;
+            depth += flat ? 0.0F : 0.03F;
+        }
+        this.ijwfps$emitEffectAt(ptr, pose, effect, 0.0F, depth, mainAbgr, light);
+    }
+
+    @Unique
+    private void ijwfps$emitGlyphAt(
+            long ptr,
+            Matrix4fc pose,
+            float x,
+            float y,
+            float z,
+            float shearY0,
+            float shearY1,
+            float thick,
+            int abgr,
+            int light) {
+        float x0 = x + this.left;
+        float x1 = x + this.right;
+        float ty0 = y + this.up - thick;
+        float ty1 = y + this.down + thick;
+        ijwfps$putTransformed(ptr, pose, x0 + shearY0 - thick, ty0, z, abgr, this.u0, this.v0, light);
+        ijwfps$putTransformed(ptr + 28L, pose, x0 + shearY1 - thick, ty1, z, abgr, this.u0, this.v1, light);
+        ijwfps$putTransformed(ptr + 56L, pose, x1 + shearY1 + thick, ty1, z, abgr, this.u1, this.v1, light);
+        ijwfps$putTransformed(ptr + 84L, pose, x1 + shearY0 + thick, ty0, z, abgr, this.u1, this.v0, light);
+    }
+
+    @Unique
+    private void ijwfps$emitEffectAt(
+            long ptr,
+            Matrix4fc pose,
+            EffectInstance effect,
+            float offset,
             float z,
             int abgr,
-            float u0,
-            float v0,
-            float u1,
-            float v1,
             int light) {
-        ijwfps$putTransformed(ptr, pose, x1, h1, z, abgr, u0, v0, light);
-        ijwfps$putTransformed(ptr + 28L, pose, x2, h1, z, abgr, u0, v1, light);
-        ijwfps$putTransformed(ptr + 56L, pose, x2, h2, z, abgr, u1, v1, light);
-        ijwfps$putTransformed(ptr + 84L, pose, x1, h2, z, abgr, u1, v0, light);
+        float x1 = effect.x0() + offset;
+        float x2 = effect.x1() + offset;
+        float h1 = effect.y1() + offset;
+        float h2 = effect.y0() + offset;
+        ijwfps$putTransformed(ptr, pose, x1, h1, z, abgr, this.u0, this.v0, light);
+        ijwfps$putTransformed(ptr + 28L, pose, x2, h1, z, abgr, this.u0, this.v1, light);
+        ijwfps$putTransformed(ptr + 56L, pose, x2, h2, z, abgr, this.u1, this.v1, light);
+        ijwfps$putTransformed(ptr + 84L, pose, x1, h2, z, abgr, this.u1, this.v0, light);
+    }
+
+    @Unique
+    private void ijwfps$addPlainGlyph(
+            VertexConsumer builder,
+            Matrix4fc pose,
+            float x,
+            float y,
+            float z,
+            float shearY0,
+            float shearY1,
+            float thick,
+            int color,
+            int light) {
+        float x0 = x + this.left;
+        float x1 = x + this.right;
+        float ty0 = y + this.up - thick;
+        float ty1 = y + this.down + thick;
+        builder.addVertex(pose, x0 + shearY0 - thick, ty0, z).setColor(color).setUv(this.u0, this.v0).setLight(light);
+        builder.addVertex(pose, x0 + shearY1 - thick, ty1, z).setColor(color).setUv(this.u0, this.v1).setLight(light);
+        builder.addVertex(pose, x1 + shearY1 + thick, ty1, z).setColor(color).setUv(this.u1, this.v1).setLight(light);
+        builder.addVertex(pose, x1 + shearY0 + thick, ty0, z).setColor(color).setUv(this.u1, this.v0).setLight(light);
+    }
+
+    @Unique
+    private void ijwfps$addPlainEffect(
+            VertexConsumer buffer,
+            Matrix4fc pose,
+            EffectInstance effect,
+            float offset,
+            float z,
+            int color,
+            int light) {
+        float x1 = effect.x0() + offset;
+        float x2 = effect.x1() + offset;
+        float h1 = effect.y1() + offset;
+        float h2 = effect.y0() + offset;
+        buffer.addVertex(pose, x1, h1, z).setColor(color).setUv(this.u0, this.v0).setLight(light);
+        buffer.addVertex(pose, x2, h1, z).setColor(color).setUv(this.u0, this.v1).setLight(light);
+        buffer.addVertex(pose, x2, h2, z).setColor(color).setUv(this.u1, this.v1).setLight(light);
+        buffer.addVertex(pose, x1, h2, z).setColor(color).setUv(this.u1, this.v0).setLight(light);
     }
 
     @Unique
