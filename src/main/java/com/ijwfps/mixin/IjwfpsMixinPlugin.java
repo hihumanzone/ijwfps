@@ -81,10 +81,8 @@ public final class IjwfpsMixinPlugin implements IMixinConfigPlugin {
                     && IjwfpsConfig.isModuleEnabled("lighting", "lighting", "SkyDataLayerStorageMapMixin")
                     && IjwfpsConfig.isModuleEnabled("lighting", "lighting", "SkyLightSectionStorageMixin");
         }
-        if ("ChannelFastMixin".equals(simpleName) || "LibraryChannelPoolMixin".equals(simpleName)) {
-            return IjwfpsConfig.isFeatureEnabled("audioPool")
-                    && IjwfpsConfig.isModuleEnabled("audio", "audio", "ChannelFastMixin")
-                    && IjwfpsConfig.isModuleEnabled("audio", "audio", "LibraryChannelPoolMixin");
+        if ("ChannelFastMixin".equals(simpleName)) {
+            return IjwfpsConfig.isModuleEnabled("audio", "audio", "ChannelFastMixin");
         }
         if ("FrameGraphBuilderFastMixin".equals(simpleName)
                 && !IjwfpsConfig.isFeatureEnabled("frameGraphPool")) {

@@ -57,7 +57,6 @@
   ],
   "client": [
     "audio.ChannelFastMixin",
-    "audio.LibraryChannelPoolMixin",
     "audio.ListenerFastMixin",
     "audio.ParticleEngineMixin",
     "audio.SoundEngineMixin",

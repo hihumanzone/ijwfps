@@ -22,7 +22,7 @@
   - 3-in-flight `VulkanCommandEncoder` submission pipelining with lazy acquire-wait and inline surface-blit `VK_PIPELINE_STAGE_2_BLIT_BIT_KHR` semaphore sync (`blit/submit` cut from `0.14–0.21 ms` to `0.058–0.066 ms`).
   - Pooled `FrameGraphBuilder` scratch structures, `FramebufferInvalidationBus`, scissor tracking fixes, pooled Vulkan staging buffers, synchronized mapped GPU buffer refcounts, and zero-`CallbackInfo` encoder deduplication.
   - Per-frame Render-thread arena for `PoseStack.Pose`, `Matrix4f`, pooled mutable text glyphs (`IjwfpsMutableGlyph`), cached tooltip wrapping (`SlotWidget`), and `ArmorStandRenderState` reuse.
-  - OpenAL `Channel` source pooling and allocation-free `alSource3f` / `Listener` orientation updates, plus per-`ClientLevel` particle light-epoch caching and scratch quaternion rotation.
+  - Allocation-free OpenAL `Channel.setSelfPosition` (`alSource3f`) and `Listener` orientation updates, plus per-`ClientLevel` particle light-epoch caching and scratch quaternion rotation.
 - **Sodium, Iris & MoreCulling Interop (`mixin/compat/sodium/`, `mixin/compat/iris/`, `mixin/compat/moreculling/`, `mixin/compat/ixeris/`):**
   - **Iris Zero-Shader Bypass:** Removes MixinExtras `@WrapMethod` dispatch overhead across draw calls whenever Iris shaders are inactive, falling back seamlessly when any shader pack is active.
   - **Sodium Meshing & Direct Submission:** Pools `4096`-long `Tree` backing arrays across `SectionTree` / `RenderSectionManager` rebuilds, removes per-entity/glyph `MemoryStack.stackPush()` `ThreadLocal` lookups, unpacks biome slices tightly, and reuses Y-slice color caches.
@@ -69,6 +69,10 @@ Measured across **3 cold-start trials per configuration** (`1280x720`, VSync OFF
 - **System:** Intel Core Ultra 7 255HX, NVIDIA GeForce RTX 5070 Laptop GPU (Vulkan 1.4), Temurin 25 (`-Xmx4G -XX:+UseG1GC`). Full per-stage, warm-up, multiplayer, and JFR data is archived in [`benchmarks/v3_release/RELEASE_BENCHMARK_REPORT.md`](benchmarks/v3_release/RELEASE_BENCHMARK_REPORT.md).
 
 ---
+
+## Changelog
+
+- **v3.0.1:** Fixed randomly dropped sound effects and in-game music caused by OpenAL `Channel` source pooling leaving recycled sources in `AL_STOPPED` (`4116`) instead of `AL_INITIAL` (`4113`), which let `ChannelAccess.scheduleTick()` drop sounds before async buffer/stream loading finished. Removed OpenAL channel pooling while keeping zero-allocation `alSource3f` and `Listener` updates — see [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Building from Source
 
