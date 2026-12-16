@@ -1,9 +1,5 @@
 <p align="center">
-  <img src="assets/banner.png" alt="IJWFPS Banner" width="720" />
-</p>
-
-<p align="center">
-  <img src="assets/logo.png" alt="IJWFPS Icon" width="128" height="128" />
+  <img src="assets/banner.gif" alt="IJWFPS Banner" width="760" />
 </p>
 
 <h1 align="center">I Just Want FPS (IJWFPS)</h1>
@@ -93,5 +89,5 @@ Licensed under the **MIT License** — see [`LICENSE`](LICENSE).
 ---
 
 <p align="center">
-  <img src="assets/banner.png" alt="IJWFPS Banner" width="720" />
+  <img src="assets/logo.png" alt="IJWFPS Icon" width="128" height="128" />
 </p>
