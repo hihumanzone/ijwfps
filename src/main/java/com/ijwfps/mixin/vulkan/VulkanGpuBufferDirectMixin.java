@@ -28,8 +28,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Keeps host-visible {@code VulkanGpuBuffer$Direct} buffers persistently mapped in VMA until buffer destruction
- * and caches persistent {@code VkBufferView} handles across draws and frames.
+ * Keeps host-visible {@code VulkanGpuBuffer$Direct} buffers persistently mapped in VMA until buffer
+ * destruction and maintains a bounded persistent {@code VkBufferView} cache across draws and frames.
  */
 @Mixin(VulkanGpuBuffer.Direct.class)
 public abstract class VulkanGpuBufferDirectMixin extends VulkanGpuBuffer
@@ -59,11 +59,6 @@ public abstract class VulkanGpuBufferDirectMixin extends VulkanGpuBuffer
     }
 
     @Override
-    public long ijwfps$persistentAddress() {
-        return this.ijwfps$persistentPtr;
-    }
-
-    @Override
     public long ijwfps$ensurePersistentAddress() {
         return this.ijwfps$ensurePersistentMapped();
     }
@@ -75,12 +70,20 @@ public abstract class VulkanGpuBufferDirectMixin extends VulkanGpuBuffer
 
     @Override
     public long ijwfps$getOrCreateBufferView(VkDevice vkDevice, long offset, long range, int vkFormat) {
-        if (this.ijwfps$bufferViewCache == null) {
-            this.ijwfps$bufferViewCache = new BufferViewCache();
+        if (this.closed) {
+            return 0L;
         }
-        long existing = this.ijwfps$bufferViewCache.find(offset, range, vkFormat);
+        BufferViewCache cache = this.ijwfps$bufferViewCache;
+        if (cache == null) {
+            cache = new BufferViewCache();
+            this.ijwfps$bufferViewCache = cache;
+        }
+        long existing = cache.find(offset, range, vkFormat);
         if (existing != 0L) {
             return existing;
+        }
+        if (cache.isFull()) {
+            return 0L;
         }
         try (MemoryStack stack = MemoryStack.stackPush()) {
             LongBuffer pView = stack.callocLong(1);
@@ -93,7 +96,7 @@ public abstract class VulkanGpuBufferDirectMixin extends VulkanGpuBuffer
             int rc = VK12.vkCreateBufferView(vkDevice, info, null, pView);
             VulkanUtils.crashIfFailure(this.device, rc, "Couldn't create buffer view for texel buffer");
             long created = pView.get(0);
-            this.ijwfps$bufferViewCache.put(offset, range, vkFormat, created);
+            cache.put(offset, range, vkFormat, created);
             return created;
         }
     }
@@ -117,13 +120,10 @@ public abstract class VulkanGpuBufferDirectMixin extends VulkanGpuBuffer
 
     /**
      * @author IJWFPS
-     * @reason Uses persistent VMA mapping with atomic refcount synchronization and zero CallbackInfo allocation.
+     * @reason Uses persistent VMA mapping with atomic closed+refcount check under one lock.
      */
     @Overwrite
     public GpuBufferSlice.MappedView map(long offset, long length, boolean read, boolean write) {
-        if (this.isClosed()) {
-            throw new IllegalStateException("Buffer already closed");
-        }
         if (!read && !write) {
             throw new IllegalArgumentException("At least read or write must be true");
         }
@@ -133,18 +133,22 @@ public abstract class VulkanGpuBufferDirectMixin extends VulkanGpuBuffer
         if (write && (this.usage() & 2) == 0) {
             throw new IllegalStateException("Buffer is not writable");
         }
-        if (offset + length > this.size()) {
-            throw new IllegalArgumentException(
-                    "Cannot map slice of size " + length + " at offset " + offset + " from buffer of size " + this.size());
+        if (offset < 0L || length < 0L) {
+            throw new IllegalArgumentException("Offset or length must be positive integer values");
         }
         if (length > Integer.MAX_VALUE) {
             throw new IllegalArgumentException("Mapping buffer slice larger than 2GB is not supported");
         }
-        if (offset < 0L || length < 0L) {
-            throw new IllegalArgumentException("Offset or length must be positive integer values");
+        if (offset + length > this.size()) {
+            throw new IllegalArgumentException(
+                    "Cannot map slice of size " + length + " at offset " + offset + " from buffer of size " + this.size());
         }
-        long basePtr = this.ijwfps$ensurePersistentMapped();
+        long basePtr;
         synchronized (this) {
+            if (this.closed) {
+                throw new IllegalStateException("Buffer already closed");
+            }
+            basePtr = this.ijwfps$ensurePersistentMappedLocked();
             this.mappingRefCount++;
         }
         ByteBuffer viewBuf = MemoryUtil.memByteBuffer(basePtr + offset, (int) length);
@@ -174,18 +178,26 @@ public abstract class VulkanGpuBufferDirectMixin extends VulkanGpuBuffer
             return ptr;
         }
         synchronized (this) {
-            ptr = this.ijwfps$persistentPtr;
-            if (ptr != 0L) {
-                return ptr;
+            if (this.closed) {
+                return 0L;
             }
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                PointerBuffer pData = stack.callocPointer(1);
-                int rc = Vma.vmaMapMemory(this.device.vma(), this.vmaAllocation, pData);
-                VulkanUtils.crashIfFailure(this.device, rc, "Failed to map buffer");
-                ptr = pData.get(0);
-                this.ijwfps$persistentPtr = ptr;
-                return ptr;
-            }
+            return this.ijwfps$ensurePersistentMappedLocked();
+        }
+    }
+
+    @Unique
+    private long ijwfps$ensurePersistentMappedLocked() {
+        long ptr = this.ijwfps$persistentPtr;
+        if (ptr != 0L) {
+            return ptr;
+        }
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            PointerBuffer pData = stack.callocPointer(1);
+            int rc = Vma.vmaMapMemory(this.device.vma(), this.vmaAllocation, pData);
+            VulkanUtils.crashIfFailure(this.device, rc, "Failed to map buffer");
+            ptr = pData.get(0);
+            this.ijwfps$persistentPtr = ptr;
+            return ptr;
         }
     }
 }

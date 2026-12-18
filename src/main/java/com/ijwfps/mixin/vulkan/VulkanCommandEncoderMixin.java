@@ -13,6 +13,7 @@ import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuBuffer;
 import java.nio.LongBuffer;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.vulkan.KHRSynchronization2;
 import org.lwjgl.vulkan.VK12;
 import org.lwjgl.vulkan.VkAllocationCallbacks;
@@ -30,8 +31,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Caches {@code VkFramebuffer} handles per {@code VulkanCommandEncoder}, pools per-submit descriptors and
- * native scratch buffers, and ensures deterministic cleanup on view close, submit rotation, and encoder teardown.
+ * Caches {@code VkFramebuffer} handles per {@code VulkanCommandEncoder}, owns reusable off-heap
+ * {@link DescriptorScratch} and per-submit {@link FrameDescriptorCache}, provides coalesced staged
+ * buffer uploads with scoped Sync2 barriers, and performs deterministic post-{@code waitIdle()}
+ * teardown.
  */
 @Mixin(VulkanCommandEncoder.class)
 public abstract class VulkanCommandEncoderMixin implements VulkanEncoderAccess {
@@ -90,33 +93,10 @@ public abstract class VulkanCommandEncoderMixin implements VulkanEncoderAccess {
     }
 
     @Override
-    public void ijwfps$invalidateFramebufferView(long vkImageView) {
-        if (this.ijwfps$fbCache != null) {
-            this.ijwfps$fbCache.invalidateView(vkImageView);
-        }
-    }
-
-    @Override
-    public VkDevice ijwfps$vkDevice() {
-        return this.device.vkDevice();
-    }
-
-    @Override
-    public void ijwfps$copyToBufferNoBarrier(
-            GpuBuffer source, long sourceOffset, GpuBuffer target, long targetOffset, long length) {
-        DescriptorScratch scratch = this.ijwfps$scratch();
-        VK12.vkCmdCopyBuffer(
-                this.commandBuffer(),
-                ((VulkanGpuBuffer) source).vkBuffer(),
-                ((VulkanGpuBuffer) target).vkBuffer(),
-                scratch.bufferCopy(sourceOffset, targetOffset, length));
-    }
-
-    @Override
-    public void ijwfps$emitBufferBarrier() {
+    public void ijwfps$emitTransientBufferBarrier(VkCommandBuffer transientCmd) {
         DescriptorScratch scratch = this.ijwfps$scratch();
         KHRSynchronization2.vkCmdPipelineBarrier2KHR(
-                this.commandBuffer(),
+                transientCmd,
                 scratch.barrierDependency(
                         IjwfpsVulkanBarriers.TRANSFER_SRC_STAGE,
                         IjwfpsVulkanBarriers.TRANSFER_SRC_ACCESS,
@@ -125,10 +105,29 @@ public abstract class VulkanCommandEncoderMixin implements VulkanEncoderAccess {
     }
 
     @Override
-    public void ijwfps$emitTransientBufferBarrier(VkCommandBuffer transientCmd) {
+    public void ijwfps$copyStagedBuffers(
+            GpuBuffer stagingBuffer,
+            GpuBuffer vertexGpuBuffer,
+            @Nullable GpuBuffer indexGpuBuffer,
+            long vertexBufferSize,
+            long indexBufferSize) {
+        VkCommandBuffer cmd = this.commandBuffer();
+        long srcBuf = ((VulkanGpuBuffer) stagingBuffer).vkBuffer();
         DescriptorScratch scratch = this.ijwfps$scratch();
+        VK12.vkCmdCopyBuffer(
+                cmd,
+                srcBuf,
+                ((VulkanGpuBuffer) vertexGpuBuffer).vkBuffer(),
+                scratch.bufferCopy(0L, 0L, vertexBufferSize));
+        if (indexGpuBuffer != null && indexBufferSize > 0L) {
+            VK12.vkCmdCopyBuffer(
+                    cmd,
+                    srcBuf,
+                    ((VulkanGpuBuffer) indexGpuBuffer).vkBuffer(),
+                    scratch.bufferCopy(vertexBufferSize, 0L, indexBufferSize));
+        }
         KHRSynchronization2.vkCmdPipelineBarrier2KHR(
-                transientCmd,
+                cmd,
                 scratch.barrierDependency(
                         IjwfpsVulkanBarriers.TRANSFER_SRC_STAGE,
                         IjwfpsVulkanBarriers.TRANSFER_SRC_ACCESS,
@@ -197,16 +196,20 @@ public abstract class VulkanCommandEncoderMixin implements VulkanEncoderAccess {
         }
     }
 
-    @Inject(method = "destroy", at = @At("HEAD"))
-    private void ijwfps$onDestroyHead(CallbackInfo ci) {
+    @Inject(
+            method = "destroy",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lcom/mojang/renderpearl/backend/vulkan/VulkanQueue;waitIdle()V",
+                    shift = At.Shift.AFTER))
+    private void ijwfps$onDestroyAfterWaitIdle(CallbackInfo ci) {
         if (this.ijwfps$fbCache != null) {
             this.ijwfps$fbCache.destroyAllImmediate();
             this.ijwfps$fbCache = null;
         }
         if (this.ijwfps$descriptorCache != null) {
             VkDevice vkDev = this.device.vkDevice();
-            this.ijwfps$descriptorCache.endSubmit(
-                    view -> this.queueForDestroy(() -> VK12.vkDestroyBufferView(vkDev, view, null)));
+            this.ijwfps$descriptorCache.endSubmit(view -> VK12.vkDestroyBufferView(vkDev, view, null));
             this.ijwfps$descriptorCache = null;
         }
         if (this.ijwfps$scratch != null) {

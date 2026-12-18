@@ -83,7 +83,9 @@ public abstract class CachedChunkBiomeResolverMixin {
                 }
             }
         }
-        return set.size();
+        int count = set.size();
+        set.clear();
+        return count;
     }
 
     /**

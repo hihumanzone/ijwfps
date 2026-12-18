@@ -4,12 +4,16 @@ import it.unimi.dsi.fastutil.HashCommon;
 import java.util.function.LongConsumer;
 
 /**
- * Per-submit open-addressed descriptor set & transient {@code VkBufferView} cache.
- * <p>All cached {@code VkDescriptorSet}s come from the active {@code DescriptorPool} of the current submit
- * and are valid for every render pass and draw within that submit; everything is cleared on {@code submit()}.
+ * Bounded per-submit open-addressed descriptor set and transient {@code VkBufferView} cache.
+ *
+ * <p>All cached {@code VkDescriptorSet}s come from the active {@code DescriptorPool} of the current
+ * submit and remain valid for every render pass and draw within that submit; everything is cleared
+ * on {@code submit()}. Both descriptor sets and transient views are strictly capped to prevent
+ * unbounded table growth.
  */
 public final class FrameDescriptorCache {
     public static final int DEFAULT_MAX_DESCRIPTOR_SETS = 4096;
+    public static final int DEFAULT_MAX_TRANSIENT_VIEWS = 1024;
 
     private static final class SetEntry {
         final long descriptorSetLayout;
@@ -67,6 +71,8 @@ public final class FrameDescriptorCache {
     }
 
     private final int maxDescriptorSets;
+    private final int maxTransientViews;
+
     private SetEntry[] setTable;
     private int setMask;
     private int setSize;
@@ -78,11 +84,17 @@ public final class FrameDescriptorCache {
     private int viewThreshold;
 
     public FrameDescriptorCache() {
-        this(DEFAULT_MAX_DESCRIPTOR_SETS);
+        this(DEFAULT_MAX_DESCRIPTOR_SETS, DEFAULT_MAX_TRANSIENT_VIEWS);
     }
 
     public FrameDescriptorCache(int maxDescriptorSets) {
+        this(maxDescriptorSets, DEFAULT_MAX_TRANSIENT_VIEWS);
+    }
+
+    public FrameDescriptorCache(int maxDescriptorSets, int maxTransientViews) {
         this.maxDescriptorSets = Math.max(64, maxDescriptorSets);
+        this.maxTransientViews = Math.max(32, maxTransientViews);
+
         int setCap = 256;
         this.setTable = new SetEntry[setCap];
         this.setMask = setCap - 1;
@@ -151,9 +163,16 @@ public final class FrameDescriptorCache {
         }
     }
 
-    public void insertTransientBufferView(long vkBuffer, long offset, long range, int format, long vkBufferView) {
-        if (vkBufferView == 0L) {
-            return;
+    /**
+     * Inserts a transient {@code VkBufferView} for the current submit.
+     *
+     * @return {@code true} if cached and owned by {@link #endSubmit(LongConsumer)}, or
+     *     {@code false} if the table cap was reached (caller must queue destruction itself).
+     */
+    public boolean insertTransientBufferView(
+            long vkBuffer, long offset, long range, int format, long vkBufferView) {
+        if (vkBufferView == 0L || this.viewSize >= this.maxTransientViews) {
+            return false;
         }
         if (this.viewSize + 1 >= this.viewThreshold) {
             rehashViews(this.viewTable.length << 1);
@@ -166,11 +185,12 @@ public final class FrameDescriptorCache {
         }
         this.viewTable[idx] = entry;
         this.viewSize++;
+        return true;
     }
 
     /**
-     * Clears per-submit descriptor entries and passes every transient {@code VkBufferView} handle created
-     * during this submit to {@code queueDestroyer} (so the GPU finishes referencing them before destruction).
+     * Clears per-submit descriptor entries and passes every cached transient {@code VkBufferView}
+     * handle created during this submit to {@code queueDestroyer}.
      */
     public void endSubmit(LongConsumer queueDestroyer) {
         if (this.setSize > 0) {

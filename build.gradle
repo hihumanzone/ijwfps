@@ -30,11 +30,8 @@ dependencies {
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     compileOnly "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
     compileOnly("maven.modrinth:sodium:mc26.4-0.9.4-fabric") { transitive = false }
-    compileOnly("maven.modrinth:iris:1.12.4+26.4-fabric") { transitive = false }
     compileOnly("maven.modrinth:moreculling:1.10.0-beta.1") { transitive = false }
     compileOnly("maven.modrinth:lithium:mc26.4-0.27.0-fabric") { transitive = false }
-    compileOnly("maven.modrinth:ixeris:4.7.0+26.4-fabric") { transitive = false }
-    compileOnly("maven.modrinth:immediatelyfast:1.18.0+26.4-fabric") { transitive = false }
 
     testImplementation platform('org.junit:junit-bom:5.12.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'

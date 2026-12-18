@@ -1,17 +1,17 @@
 package com.ijwfps.mixin.vulkan;
 
-import com.ijwfps.core.vulkan.BufferViewCache;
 import com.ijwfps.core.vulkan.BufferViewCacheHolder;
 import com.ijwfps.core.vulkan.DescriptorScratch;
 import com.ijwfps.core.vulkan.FrameDescriptorCache;
 import com.ijwfps.core.vulkan.VulkanEncoderAccess;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.backend.api.BackendRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.IndexType;
-import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.backend.api.BackendRenderPipeline;
 import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanConst;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
@@ -23,7 +23,6 @@ import com.mojang.renderpearl.backend.vulkan.VulkanRenderPipeline;
 import com.mojang.renderpearl.backend.vulkan.VulkanUtils;
 import com.mojang.renderpearl.util.TextureViewAndSampler;
 import it.unimi.dsi.fastutil.objects.ReferenceList;
-import java.nio.ByteBuffer;
 import java.nio.LongBuffer;
 import java.util.List;
 import java.util.Objects;
@@ -32,6 +31,7 @@ import org.lwjgl.vulkan.VK12;
 import org.lwjgl.vulkan.VkBufferViewCreateInfo;
 import org.lwjgl.vulkan.VkCommandBuffer;
 import org.lwjgl.vulkan.VkDevice;
+import org.lwjgl.vulkan.VkViewport;
 import org.lwjgl.vulkan.VkWriteDescriptorSet;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -43,9 +43,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Eliminates redundant Vulkan pipeline, descriptor set, vertex/index buffer, viewport, and scissor commands
- * and removes per-draw {@code MemoryStack.stackPush()} allocations by reusing encoder scratch buffers and
- * caching descriptor sets and {@code VkBufferView}s across draws in a submit.
+ * Deduplicates redundant Vulkan pipeline, descriptor set, vertex/index buffer, viewport, and
+ * scissor bindings and replaces per-draw {@code MemoryStack.stackPush()} scopes with encoder-owned
+ * off-heap {@link DescriptorScratch} and per-submit {@link FrameDescriptorCache}.
+ *
+ * <p>Uses inline fields for vertex slots 0–1 (zero per-pass array allocation), preserves
+ * RenderPearl's exact {@code VK_IMAGE_LAYOUT_GENERAL} image layout on every sampler and input
+ * attachment descriptor, leaves {@code pushConstants} untouched, and delegates safely to vanilla if
+ * the encoder bridge is unavailable.
  */
 @Mixin(VulkanRenderPass.class)
 public abstract class VulkanRenderPassMixin {
@@ -83,7 +88,8 @@ public abstract class VulkanRenderPassMixin {
     protected abstract VkCommandBuffer commandBuffer();
 
     @Shadow
-    private static void setScissor(MemoryStack stack, VkCommandBuffer commandBuffer, int x, int y, int width, int height) {}
+    private static void setScissor(
+            MemoryStack stack, VkCommandBuffer commandBuffer, int x, int y, int width, int height) {}
 
     @Unique
     private long ijwfps$lastVkPipeline;
@@ -95,10 +101,22 @@ public abstract class VulkanRenderPassMixin {
     private long ijwfps$lastBoundDescriptorLayout;
 
     @Unique
-    private long[] ijwfps$vertexBuffers = new long[16];
+    private long ijwfps$vb0;
 
     @Unique
-    private long[] ijwfps$vertexOffsets = new long[16];
+    private long ijwfps$vo0;
+
+    @Unique
+    private long ijwfps$vb1;
+
+    @Unique
+    private long ijwfps$vo1;
+
+    @Unique
+    private long[] ijwfps$extraVertexBuffers;
+
+    @Unique
+    private long[] ijwfps$extraVertexOffsets;
 
     @Unique
     private long ijwfps$lastIndexBuffer;
@@ -173,20 +191,6 @@ public abstract class VulkanRenderPassMixin {
 
     /**
      * @author IJWFPS
-     * @reason Use exact VK_SHADER_STAGE_ALL_GRAPHICS push-constant mask instead of Integer.MAX_VALUE.
-     */
-    @Overwrite
-    public void pushConstants(ByteBuffer value) {
-        VK12.vkCmdPushConstants(
-                this.commandBuffer(),
-                this.pipeline.pipelineLayout(),
-                VK12.VK_SHADER_STAGE_ALL_GRAPHICS,
-                0,
-                value);
-    }
-
-    /**
-     * @author IJWFPS
      * @reason Avoids CallbackInfo and unnecessary descriptor dirtying when uniform value is unchanged.
      */
     @Overwrite
@@ -220,7 +224,7 @@ public abstract class VulkanRenderPassMixin {
             return;
         }
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            var vp = org.lwjgl.vulkan.VkViewport.calloc(1, stack)
+            VkViewport.Buffer vp = VkViewport.calloc(1, stack)
                     .x(x).y(y).width(width).height(height).minDepth(0.0F).maxDepth(1.0F);
             VK12.vkCmdSetViewport(this.commandBuffer(), 0, vp);
         }
@@ -279,7 +283,8 @@ public abstract class VulkanRenderPassMixin {
 
     /**
      * @author IJWFPS
-     * @reason Deduplicates vertex buffer binds and eliminates MemoryStack/CallbackInfo allocation.
+     * @reason Deduplicates vertex buffer binds with inline slots 0–1 (zero per-pass array allocation)
+     *     and eliminates MemoryStack/CallbackInfo allocation.
      */
     @Overwrite
     public void setVertexBuffer(int slot, GpuBufferSlice slice) {
@@ -288,22 +293,48 @@ public abstract class VulkanRenderPassMixin {
         }
         long vkBuffer = ((VulkanGpuBuffer) slice.buffer()).vkBuffer();
         long offset = slice.offset();
-        if (slot < this.ijwfps$vertexBuffers.length
-                && this.ijwfps$vertexBuffers[slot] == vkBuffer
-                && this.ijwfps$vertexOffsets[slot] == offset) {
-            return;
+        if (slot == 0) {
+            if (this.ijwfps$vb0 == vkBuffer && this.ijwfps$vo0 == offset) {
+                return;
+            }
+            this.ijwfps$vb0 = vkBuffer;
+            this.ijwfps$vo0 = offset;
+        } else if (slot == 1) {
+            if (this.ijwfps$vb1 == vkBuffer && this.ijwfps$vo1 == offset) {
+                return;
+            }
+            this.ijwfps$vb1 = vkBuffer;
+            this.ijwfps$vo1 = offset;
+        } else if (slot >= 2) {
+            int extra = slot - 2;
+            long[] extraBufs = this.ijwfps$extraVertexBuffers;
+            long[] extraOffs = this.ijwfps$extraVertexOffsets;
+            if (extraBufs != null
+                    && extra < extraBufs.length
+                    && extraBufs[extra] == vkBuffer
+                    && extraOffs[extra] == offset) {
+                return;
+            }
+            if (extraBufs == null) {
+                int len = Math.max(extra + 1, 4);
+                extraBufs = new long[len];
+                extraOffs = new long[len];
+                this.ijwfps$extraVertexBuffers = extraBufs;
+                this.ijwfps$extraVertexOffsets = extraOffs;
+            } else if (extra >= extraBufs.length) {
+                int nextLen = Math.max(extra + 1, extraBufs.length << 1);
+                long[] nextBufs = new long[nextLen];
+                long[] nextOffs = new long[nextLen];
+                System.arraycopy(extraBufs, 0, nextBufs, 0, extraBufs.length);
+                System.arraycopy(extraOffs, 0, nextOffs, 0, extraOffs.length);
+                extraBufs = nextBufs;
+                extraOffs = nextOffs;
+                this.ijwfps$extraVertexBuffers = extraBufs;
+                this.ijwfps$extraVertexOffsets = extraOffs;
+            }
+            extraBufs[extra] = vkBuffer;
+            extraOffs[extra] = offset;
         }
-        if (slot >= this.ijwfps$vertexBuffers.length) {
-            int nextLen = Math.max(slot + 1, this.ijwfps$vertexBuffers.length << 1);
-            long[] nextBufs = new long[nextLen];
-            long[] nextOffs = new long[nextLen];
-            System.arraycopy(this.ijwfps$vertexBuffers, 0, nextBufs, 0, this.ijwfps$vertexBuffers.length);
-            System.arraycopy(this.ijwfps$vertexOffsets, 0, nextOffs, 0, this.ijwfps$vertexOffsets.length);
-            this.ijwfps$vertexBuffers = nextBufs;
-            this.ijwfps$vertexOffsets = nextOffs;
-        }
-        this.ijwfps$vertexBuffers[slot] = vkBuffer;
-        this.ijwfps$vertexOffsets[slot] = offset;
         if (this.encoder instanceof VulkanEncoderAccess access) {
             DescriptorScratch scratch = access.ijwfps$scratch();
             VK12.vkCmdBindVertexBuffers(
@@ -338,18 +369,13 @@ public abstract class VulkanRenderPassMixin {
         VK12.vkCmdBindIndexBuffer(this.commandBuffer(), vkBuffer, 0L, vkIndexType);
     }
 
-    /**
-     * @author IJWFPS
-     * @reason Caches descriptor sets per submit, caches texel VkBufferViews, skips duplicate descriptor binds,
-     * and replaces MemoryStack push/pop with preallocated off-heap DescriptorScratch.
-     */
-    @Overwrite
-    private void pushDescriptors() {
+    @WrapMethod(method = "pushDescriptors")
+    private void ijwfps$pushDescriptors(Operation<Void> original) {
         if (!this.anyDescriptorDirty) {
             return;
         }
         if (!(this.encoder instanceof VulkanEncoderAccess access)) {
-            ijwfps$pushDescriptorsFallback();
+            original.call();
             return;
         }
         VulkanRenderPipeline pipe = this.pipeline;
@@ -432,13 +458,14 @@ public abstract class VulkanRenderPassMixin {
                             write.pImageInfo(scratch.nextImageInfo(
                                     keyScratch[base],
                                     keyScratch[base + 1],
-                                    VK12.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL));
+                                    VK12.VK_IMAGE_LAYOUT_GENERAL));
                         }
                         case TEXEL_BUFFER -> {
                             GpuBufferSlice slice = (GpuBufferSlice) val;
                             int vkFmt = VulkanConst.toVk(u.gpuFormat());
                             long bufferView = ijwfps$resolveTexelBufferView(
                                     vkDev,
+                                    access,
                                     descCache,
                                     scratch,
                                     slice.buffer(),
@@ -454,7 +481,7 @@ public abstract class VulkanRenderPassMixin {
                             write.pImageInfo(scratch.nextImageInfo(
                                     0L,
                                     keyScratch[base],
-                                    VK12.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL));
+                                    VK12.VK_IMAGE_LAYOUT_GENERAL));
                         }
                     }
                 }
@@ -482,6 +509,7 @@ public abstract class VulkanRenderPassMixin {
     @Unique
     private long ijwfps$resolveTexelBufferView(
             VkDevice vkDev,
+            VulkanEncoderAccess access,
             FrameDescriptorCache descCache,
             DescriptorScratch scratch,
             GpuBuffer buffer,
@@ -490,7 +518,10 @@ public abstract class VulkanRenderPassMixin {
             long range,
             int vkFmt) {
         if (buffer instanceof BufferViewCacheHolder holder) {
-            return holder.ijwfps$getOrCreateBufferView(vkDev, offset, range, vkFmt);
+            long cached = holder.ijwfps$getOrCreateBufferView(vkDev, offset, range, vkFmt);
+            if (cached != 0L) {
+                return cached;
+            }
         }
         long view = descCache.findTransientBufferView(vkBuffer, offset, range, vkFmt);
         if (view != 0L) {
@@ -507,78 +538,9 @@ public abstract class VulkanRenderPassMixin {
         int rc = VK12.vkCreateBufferView(vkDev, info, null, pView);
         VulkanUtils.crashIfFailure(this.device, rc, "Couldn't create buffer view for texel buffer");
         long created = pView.get(0);
-        descCache.insertTransientBufferView(vkBuffer, offset, range, vkFmt, created);
-        return created;
-    }
-
-    @Unique
-    private void ijwfps$pushDescriptorsFallback() {
-        long descriptorSet = ((VulkanEncoderAccess) (Object) this.encoder)
-                .ijwfps$allocateDescriptorSet(this.pipeline.descriptorSetLayout());
-        List<CompiledRenderPipeline.CreateInfo.Uniform> defs = this.pipeline.uniforms();
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            VkWriteDescriptorSet.Buffer writes = VkWriteDescriptorSet.calloc(defs.size(), stack);
-            for (int i = 0; i < defs.size(); i++) {
-                CompiledRenderPipeline.CreateInfo.Uniform u = defs.get(i);
-                Object val = this.uniforms.get(u.binding());
-                if (val == null) {
-                    throw new IllegalStateException(
-                            "Uniform at binding " + u.binding() + " of type " + u.type() + " was not set");
-                }
-                VkWriteDescriptorSet write = writes.get().sType$Default().dstBinding(u.binding()).dstSet(descriptorSet).dstArrayElement(0).descriptorCount(1);
-                switch (u.type()) {
-                    case UNIFORM_BUFFER -> {
-                        GpuBufferSlice slice = (GpuBufferSlice) val;
-                        var info = org.lwjgl.vulkan.VkDescriptorBufferInfo.calloc(1, stack)
-                                .buffer(((VulkanGpuBuffer) slice.buffer()).vkBuffer())
-                                .offset(slice.offset())
-                                .range(slice.length());
-                        write.descriptorType(VK12.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER).pBufferInfo(info);
-                    }
-                    case COMBINED_IMAGE_SAMPLER -> {
-                        TextureViewAndSampler tvs = (TextureViewAndSampler) val;
-                        var info = org.lwjgl.vulkan.VkDescriptorImageInfo.calloc(1, stack)
-                                .sampler(((VulkanGpuSampler) tvs.sampler()).vkSampler())
-                                .imageView(((VulkanGpuTextureView) tvs.view()).vkImageView())
-                                .imageLayout(VK12.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-                        write.descriptorType(VK12.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER).pImageInfo(info);
-                    }
-                    case TEXEL_BUFFER -> {
-                        GpuBufferSlice slice = (GpuBufferSlice) val;
-                        LongBuffer pView = stack.callocLong(1);
-                        VkBufferViewCreateInfo bvInfo = VkBufferViewCreateInfo.calloc(stack)
-                                .sType$Default()
-                                .buffer(((VulkanGpuBuffer) slice.buffer()).vkBuffer())
-                                .offset(slice.offset())
-                                .range(slice.length())
-                                .format(VulkanConst.toVk(u.gpuFormat()));
-                        int rc = VK12.vkCreateBufferView(this.device.vkDevice(), bvInfo, null, pView);
-                        VulkanUtils.crashIfFailure(this.device, rc, "Couldn't create buffer view for texel buffer");
-                        long createdView = pView.get(0);
-                        write.descriptorType(VK12.VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER).pTexelBufferView(pView);
-                        VkDevice dev = this.device.vkDevice();
-                        this.encoder.queueForDestroy(() -> VK12.vkDestroyBufferView(dev, createdView, null));
-                    }
-                    case INPUT_ATTACHMENT -> {
-                        VulkanGpuTextureView view = (VulkanGpuTextureView) val;
-                        var info = org.lwjgl.vulkan.VkDescriptorImageInfo.calloc(1, stack)
-                                .sampler(0L)
-                                .imageView(view.vkImageView())
-                                .imageLayout(VK12.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-                        write.descriptorType(VK12.VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT).pImageInfo(info);
-                    }
-                }
-            }
-            writes.flip();
-            VK12.vkUpdateDescriptorSets(this.device.vkDevice(), writes, null);
-            VK12.vkCmdBindDescriptorSets(
-                    this.commandBuffer(),
-                    VK12.VK_PIPELINE_BIND_POINT_GRAPHICS,
-                    this.pipeline.pipelineLayout(),
-                    0,
-                    stack.longs(descriptorSet),
-                    null);
+        if (!descCache.insertTransientBufferView(vkBuffer, offset, range, vkFmt, created)) {
+            access.ijwfps$queueDestroyBufferView(created);
         }
-        this.anyDescriptorDirty = false;
+        return created;
     }
 }

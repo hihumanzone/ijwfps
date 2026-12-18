@@ -46,14 +46,7 @@ public abstract class PalettedContainerFastMixin<T> implements IjwfpsPalettedCon
     @Overwrite
     public T get(int x, int y, int z) {
         int bpa = this.ijwfps$bitsPerAxis;
-        int index;
-        if (bpa == 4) {
-            index = (y << 8) | (z << 4) | x;
-        } else if (bpa == 2) {
-            index = (y << 4) | (z << 2) | x;
-        } else {
-            index = ((y << bpa) | z) << bpa | x;
-        }
+        int index = bpa == 4 ? ((y << 8) | (z << 4) | x) : (((y << bpa) | z) << bpa | x);
         PalettedContainer.Data<T> current = this.data;
         BitStorage storage = current.storage();
         if (storage instanceof ZeroBitStorage) {

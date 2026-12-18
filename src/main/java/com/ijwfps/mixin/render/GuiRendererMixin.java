@@ -51,7 +51,9 @@ public abstract class GuiRendererMixin {
                     target = "Lcom/mojang/blaze3d/systems/RenderSystem;getCompiledPipeline(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lcom/mojang/renderpearl/api/pipeline/RenderPassLayout$Subpass;)Lcom/mojang/renderpearl/api/pipeline/CompiledRenderPipeline;"))
     private CompiledRenderPipeline ijwfps$cacheCompiledPipelineLookup(
             RenderPipeline pipeline, RenderPassLayout.Subpass subpass) {
-        if (pipeline == this.ijwfps$lastPipeline && subpass == this.ijwfps$lastSubpass) {
+        if (pipeline == this.ijwfps$lastPipeline
+                && subpass == this.ijwfps$lastSubpass
+                && this.ijwfps$lastCompiledPipeline != null) {
             return this.ijwfps$lastCompiledPipeline;
         }
         CompiledRenderPipeline compiled = RenderSystem.getCompiledPipeline(pipeline, subpass);

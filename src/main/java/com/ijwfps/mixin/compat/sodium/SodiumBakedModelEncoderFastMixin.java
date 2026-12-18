@@ -68,7 +68,7 @@ public abstract class SodiumBakedModelEncoderFastMixin {
         int overlay = instance.overlayCoords();
         int baseColor = instance.getColor();
 
-        if ((Object) quad instanceof BakedQuad bq) {
+        if (!USE_COLOR_MULTIPLICATION && (Object) quad instanceof BakedQuad bq) {
             int emission = bq.materialInfo().lightEmission();
             int abgr = ColorARGB.toABGR(baseColor);
             int normal = MatrixHelper.transformNormal(matNormal, trustedNormals, quad.sodium$getFaceNormal());

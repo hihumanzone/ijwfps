@@ -2,7 +2,6 @@ package com.ijwfps.core.nbt;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.AbstractCollection;
-import java.util.AbstractMap;
 import java.util.AbstractSet;
 import java.util.Arrays;
 import java.util.Collection;
@@ -21,17 +20,13 @@ import net.minecraft.nbt.Tag;
  * parallel arrays for up to 4 entries, and promotes transparently to {@link Object2ObjectOpenHashMap}
  * when a 5th distinct key is inserted.
  */
-public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
+public final class IjwfpsSmallTagMap implements Map<String, Tag> {
     private static final int INLINE_CAPACITY = 4;
 
     private String[] keys;
     private Tag[] values;
     private int size;
     private Object2ObjectOpenHashMap<String, Tag> promoted;
-
-    private Set<Entry<String, Tag>> entrySetView;
-    private Set<String> keySetView;
-    private Collection<Tag> valuesView;
 
     public IjwfpsSmallTagMap() {}
 
@@ -51,10 +46,18 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
         int sz = source.size();
         if (source instanceof IjwfpsSmallTagMap small) {
             if (small.promoted != null) {
-                IjwfpsSmallTagMap copy = new IjwfpsSmallTagMap(sz);
-                copy.promoted.putAll(small.promoted);
-                copy.size = copy.promoted.size();
-                return copy;
+                if (sz <= INLINE_CAPACITY) {
+                    IjwfpsSmallTagMap copy = new IjwfpsSmallTagMap(sz);
+                    int i = 0;
+                    for (Entry<String, Tag> e : small.promoted.entrySet()) {
+                        copy.keys[i] = e.getKey();
+                        copy.values[i] = e.getValue();
+                        i++;
+                    }
+                    copy.size = i;
+                    return copy;
+                }
+                return new Object2ObjectOpenHashMap<>(small.promoted);
             }
             IjwfpsSmallTagMap copy = new IjwfpsSmallTagMap(sz);
             if (sz > 0) {
@@ -81,6 +84,17 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
         int sz = source.size();
         if (source instanceof IjwfpsSmallTagMap small) {
             if (small.promoted != null) {
+                if (sz <= INLINE_CAPACITY) {
+                    IjwfpsSmallTagMap copy = new IjwfpsSmallTagMap(sz);
+                    int i = 0;
+                    for (Entry<String, Tag> e : small.promoted.entrySet()) {
+                        copy.keys[i] = e.getKey();
+                        copy.values[i] = e.getValue().copy();
+                        i++;
+                    }
+                    copy.size = i;
+                    return copy;
+                }
                 Object2ObjectOpenHashMap<String, Tag> copy = new Object2ObjectOpenHashMap<>(sz, 0.75F);
                 small.promoted.forEach((k, v) -> copy.put(k, v.copy()));
                 return copy;
@@ -110,12 +124,14 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
     }
 
     private int indexOfKey(Object key) {
-        if (this.keys == null || !(key instanceof String k)) {
+        if (key == null || this.keys == null) {
             return -1;
         }
         String[] ks = this.keys;
-        for (int i = 0, n = this.size; i < n; i++) {
-            if (ks[i].equals(k)) {
+        int n = this.size;
+        for (int i = 0; i < n; i++) {
+            String k = ks[i];
+            if (k == key || k.equals(key)) {
                 return i;
             }
         }
@@ -129,7 +145,7 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
 
     @Override
     public boolean isEmpty() {
-        return this.size() == 0;
+        return this.promoted != null ? this.promoted.isEmpty() : this.size == 0;
     }
 
     @Override
@@ -145,8 +161,13 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
         if (this.promoted != null) {
             return this.promoted.containsValue(value);
         }
-        for (int i = 0, n = this.size; i < n; i++) {
-            if (Objects.equals(this.values[i], value)) {
+        if (value == null || this.values == null) {
+            return false;
+        }
+        Tag[] vs = this.values;
+        int n = this.size;
+        for (int i = 0; i < n; i++) {
+            if (value.equals(vs[i])) {
                 return true;
             }
         }
@@ -164,9 +185,8 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
 
     @Override
     public Tag put(String key, Tag value) {
-        if (key == null || value == null) {
-            throw new NullPointerException("CompoundTag keys and values must be non-null");
-        }
+        Objects.requireNonNull(key, "CompoundTag key cannot be null");
+        Objects.requireNonNull(value, "CompoundTag value cannot be null");
         if (this.promoted != null) {
             return this.promoted.put(key, value);
         }
@@ -176,17 +196,17 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
             this.values[idx] = value;
             return prev;
         }
-        if (this.size == INLINE_CAPACITY) {
-            this.promoteAndPut(key, value);
+        if (this.size < INLINE_CAPACITY) {
+            if (this.keys == null) {
+                this.keys = new String[INLINE_CAPACITY];
+                this.values = new Tag[INLINE_CAPACITY];
+            }
+            int pos = this.size++;
+            this.keys[pos] = key;
+            this.values[pos] = value;
             return null;
         }
-        if (this.keys == null) {
-            this.keys = new String[INLINE_CAPACITY];
-            this.values = new Tag[INLINE_CAPACITY];
-        }
-        int pos = this.size++;
-        this.keys[pos] = key;
-        this.values[pos] = value;
+        this.promoteAndPut(key, value);
         return null;
     }
 
@@ -212,35 +232,13 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
             return null;
         }
         Tag removed = this.values[idx];
-        int last = --this.size;
-        if (idx != last) {
-            this.keys[idx] = this.keys[last];
-            this.values[idx] = this.values[last];
-        }
-        this.keys[last] = null;
-        this.values[last] = null;
+        this.removeAt(idx);
         return removed;
     }
 
     @Override
     public void putAll(Map<? extends String, ? extends Tag> m) {
         if (m.isEmpty()) {
-            return;
-        }
-        if (this.promoted != null) {
-            this.promoted.putAll(m);
-            return;
-        }
-        if (this.size + m.size() > INLINE_CAPACITY) {
-            Object2ObjectOpenHashMap<String, Tag> map = new Object2ObjectOpenHashMap<>(this.size + m.size(), 0.75F);
-            for (int i = 0; i < this.size; i++) {
-                map.put(this.keys[i], this.values[i]);
-            }
-            this.keys = null;
-            this.values = null;
-            this.size = 0;
-            this.promoted = map;
-            map.putAll(m);
             return;
         }
         for (Entry<? extends String, ? extends Tag> entry : m.entrySet()) {
@@ -268,8 +266,11 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
             this.promoted.forEach(action);
             return;
         }
-        for (int i = 0, n = this.size; i < n; i++) {
-            action.accept(this.keys[i], this.values[i]);
+        int n = this.size;
+        String[] ks = this.keys;
+        Tag[] vs = this.values;
+        for (int i = 0; i < n; i++) {
+            action.accept(ks[i], vs[i]);
         }
     }
 
@@ -278,37 +279,34 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
         if (this.promoted != null) {
             return this.promoted.keySet();
         }
-        Set<String> ks = this.keySetView;
-        if (ks == null) {
-            ks = new AbstractSet<>() {
-                @Override
-                public Iterator<String> iterator() {
-                    return new KeyIterator();
-                }
+        return new AbstractSet<>() {
+            @Override
+            public Iterator<String> iterator() {
+                return IjwfpsSmallTagMap.this.promoted != null
+                        ? IjwfpsSmallTagMap.this.promoted.keySet().iterator()
+                        : new KeyIterator();
+            }
 
-                @Override
-                public int size() {
-                    return IjwfpsSmallTagMap.this.size();
-                }
+            @Override
+            public int size() {
+                return IjwfpsSmallTagMap.this.size();
+            }
 
-                @Override
-                public boolean contains(Object k) {
-                    return IjwfpsSmallTagMap.this.containsKey(k);
-                }
+            @Override
+            public boolean contains(Object k) {
+                return IjwfpsSmallTagMap.this.containsKey(k);
+            }
 
-                @Override
-                public boolean remove(Object k) {
-                    return IjwfpsSmallTagMap.this.remove(k) != null;
-                }
+            @Override
+            public boolean remove(Object k) {
+                return IjwfpsSmallTagMap.this.remove(k) != null;
+            }
 
-                @Override
-                public void clear() {
-                    IjwfpsSmallTagMap.this.clear();
-                }
-            };
-            this.keySetView = ks;
-        }
-        return ks;
+            @Override
+            public void clear() {
+                IjwfpsSmallTagMap.this.clear();
+            }
+        };
     }
 
     @Override
@@ -316,32 +314,29 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
         if (this.promoted != null) {
             return this.promoted.values();
         }
-        Collection<Tag> vs = this.valuesView;
-        if (vs == null) {
-            vs = new AbstractCollection<>() {
-                @Override
-                public Iterator<Tag> iterator() {
-                    return new ValueIterator();
-                }
+        return new AbstractCollection<>() {
+            @Override
+            public Iterator<Tag> iterator() {
+                return IjwfpsSmallTagMap.this.promoted != null
+                        ? IjwfpsSmallTagMap.this.promoted.values().iterator()
+                        : new ValueIterator();
+            }
 
-                @Override
-                public int size() {
-                    return IjwfpsSmallTagMap.this.size();
-                }
+            @Override
+            public int size() {
+                return IjwfpsSmallTagMap.this.size();
+            }
 
-                @Override
-                public boolean contains(Object v) {
-                    return IjwfpsSmallTagMap.this.containsValue(v);
-                }
+            @Override
+            public boolean contains(Object v) {
+                return IjwfpsSmallTagMap.this.containsValue(v);
+            }
 
-                @Override
-                public void clear() {
-                    IjwfpsSmallTagMap.this.clear();
-                }
-            };
-            this.valuesView = vs;
-        }
-        return vs;
+            @Override
+            public void clear() {
+                IjwfpsSmallTagMap.this.clear();
+            }
+        };
     }
 
     @Override
@@ -349,49 +344,52 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
         if (this.promoted != null) {
             return this.promoted.entrySet();
         }
-        Set<Entry<String, Tag>> es = this.entrySetView;
-        if (es == null) {
-            es = new AbstractSet<>() {
-                @Override
-                public Iterator<Entry<String, Tag>> iterator() {
-                    return new EntryIterator();
-                }
+        return new AbstractSet<>() {
+            @Override
+            public Iterator<Entry<String, Tag>> iterator() {
+                return IjwfpsSmallTagMap.this.promoted != null
+                        ? IjwfpsSmallTagMap.this.promoted.entrySet().iterator()
+                        : new EntryIterator();
+            }
 
-                @Override
-                public int size() {
-                    return IjwfpsSmallTagMap.this.size();
-                }
+            @Override
+            public int size() {
+                return IjwfpsSmallTagMap.this.size();
+            }
 
-                @Override
-                public boolean contains(Object o) {
-                    if (!(o instanceof Entry<?, ?> entry)) {
-                        return false;
-                    }
-                    int idx = IjwfpsSmallTagMap.this.indexOfKey(entry.getKey());
-                    return idx >= 0 && Objects.equals(IjwfpsSmallTagMap.this.values[idx], entry.getValue());
+            @Override
+            public boolean contains(Object o) {
+                if (IjwfpsSmallTagMap.this.promoted != null) {
+                    return IjwfpsSmallTagMap.this.promoted.entrySet().contains(o);
                 }
-
-                @Override
-                public boolean remove(Object o) {
-                    if (!(o instanceof Entry<?, ?> entry)) {
-                        return false;
-                    }
-                    int idx = IjwfpsSmallTagMap.this.indexOfKey(entry.getKey());
-                    if (idx >= 0 && Objects.equals(IjwfpsSmallTagMap.this.values[idx], entry.getValue())) {
-                        IjwfpsSmallTagMap.this.removeAt(idx);
-                        return true;
-                    }
+                if (!(o instanceof Entry<?, ?> entry)) {
                     return false;
                 }
+                int idx = IjwfpsSmallTagMap.this.indexOfKey(entry.getKey());
+                return idx >= 0 && Objects.equals(IjwfpsSmallTagMap.this.values[idx], entry.getValue());
+            }
 
-                @Override
-                public void clear() {
-                    IjwfpsSmallTagMap.this.clear();
+            @Override
+            public boolean remove(Object o) {
+                if (IjwfpsSmallTagMap.this.promoted != null) {
+                    return IjwfpsSmallTagMap.this.promoted.entrySet().remove(o);
                 }
-            };
-            this.entrySetView = es;
-        }
-        return es;
+                if (!(o instanceof Entry<?, ?> entry)) {
+                    return false;
+                }
+                int idx = IjwfpsSmallTagMap.this.indexOfKey(entry.getKey());
+                if (idx >= 0 && Objects.equals(IjwfpsSmallTagMap.this.values[idx], entry.getValue())) {
+                    IjwfpsSmallTagMap.this.removeAt(idx);
+                    return true;
+                }
+                return false;
+            }
+
+            @Override
+            public void clear() {
+                IjwfpsSmallTagMap.this.clear();
+            }
+        };
     }
 
     private void removeAt(int idx) {
@@ -418,13 +416,17 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
         if (other.size() != this.size) {
             return false;
         }
-        for (int i = 0; i < this.size; i++) {
-            String k = this.keys[i];
-            Tag v = this.values[i];
-            Object ov = other.get(k);
-            if (!Objects.equals(v, ov)) {
-                return false;
+        try {
+            for (int i = 0; i < this.size; i++) {
+                String k = this.keys[i];
+                Tag v = this.values[i];
+                Object ov = other.get(k);
+                if (!Objects.equals(v, ov)) {
+                    return false;
+                }
             }
+        } catch (ClassCastException | NullPointerException unused) {
+            return false;
         }
         return true;
     }
@@ -439,6 +441,25 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
             h += this.keys[i].hashCode() ^ this.values[i].hashCode();
         }
         return h;
+    }
+
+    @Override
+    public String toString() {
+        if (this.promoted != null) {
+            return this.promoted.toString();
+        }
+        if (this.size == 0) {
+            return "{}";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append('{');
+        for (int i = 0; i < this.size; i++) {
+            if (i > 0) {
+                sb.append(", ");
+            }
+            sb.append(this.keys[i]).append('=').append(this.values[i]);
+        }
+        return sb.append('}').toString();
     }
 
     private final class KeyIterator implements Iterator<String> {
@@ -514,36 +535,34 @@ public final class IjwfpsSmallTagMap extends AbstractMap<String, Tag> {
                 throw new NoSuchElementException();
             }
             this.lastRet = this.cursor++;
-            int idx = this.lastRet;
+            final String key = IjwfpsSmallTagMap.this.keys[this.lastRet];
             return new Entry<>() {
                 @Override
                 public String getKey() {
-                    return IjwfpsSmallTagMap.this.keys[idx];
+                    return key;
                 }
 
                 @Override
                 public Tag getValue() {
-                    return IjwfpsSmallTagMap.this.values[idx];
+                    return IjwfpsSmallTagMap.this.get(key);
                 }
 
                 @Override
                 public Tag setValue(Tag value) {
                     Objects.requireNonNull(value);
-                    Tag prev = IjwfpsSmallTagMap.this.values[idx];
-                    IjwfpsSmallTagMap.this.values[idx] = value;
-                    return prev;
+                    return IjwfpsSmallTagMap.this.put(key, value);
                 }
 
                 @Override
                 public boolean equals(Object obj) {
                     return obj instanceof Entry<?, ?> e
-                            && Objects.equals(this.getKey(), e.getKey())
+                            && Objects.equals(key, e.getKey())
                             && Objects.equals(this.getValue(), e.getValue());
                 }
 
                 @Override
                 public int hashCode() {
-                    return Objects.hashCode(this.getKey()) ^ Objects.hashCode(this.getValue());
+                    return Objects.hashCode(key) ^ Objects.hashCode(this.getValue());
                 }
             };
         }

@@ -1,6 +1,5 @@
 package com.ijwfps.mixin.vulkan;
 
-import com.ijwfps.core.vulkan.IjwfpsUniformMapPool;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 import com.mojang.renderpearl.api.textures.GpuSampler;
@@ -24,8 +23,8 @@ import org.spongepowered.asm.mixin.Shadow;
 
 /**
  * Eliminates same-pipeline rebinds, lambda allocation inside {@code setPipeline}, duplicate
- * {@code TextureViewAndSampler} allocations, double HashMap lookups, and {@code CallbackInfo}
- * overhead in {@code FrontendRenderPass}.
+ * {@code TextureViewAndSampler} allocations, and redundant backend uniform updates in
+ * {@code FrontendRenderPass}.
  */
 @Mixin(FrontendRenderPass.class)
 public abstract class FrontendRenderPassMixin {
@@ -50,23 +49,9 @@ public abstract class FrontendRenderPassMixin {
     @Shadow
     public abstract RenderPassLayout.Subpass activeSubpass();
 
-    @org.spongepowered.asm.mixin.injection.Redirect(
-            method = "<init>",
-            at = @org.spongepowered.asm.mixin.injection.At(value = "NEW", target = "()Ljava/util/HashMap;", remap = false))
-    private HashMap<String, Object> ijwfps$acquirePooledUniformMap() {
-        return IjwfpsUniformMapPool.acquire();
-    }
-
-    @org.spongepowered.asm.mixin.injection.Inject(
-            method = "close",
-            at = @org.spongepowered.asm.mixin.injection.At("RETURN"))
-    private void ijwfps$releasePooledUniformMap(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
-        IjwfpsUniformMapPool.release(this.uniforms);
-    }
-
     /**
      * @author IJWFPS
-     * @reason Skips redundant pipeline rebinds and syncs uniforms without BiConsumer lambda or CallbackInfo allocation.
+     * @reason Skips redundant pipeline rebinds and syncs uniforms without BiConsumer lambda allocation.
      */
     @Overwrite
     public void setPipeline(CompiledRenderPipeline pipeline) {
@@ -107,7 +92,7 @@ public abstract class FrontendRenderPassMixin {
 
     /**
      * @author IJWFPS
-     * @reason Skips TextureViewAndSampler allocation when the bound view and sampler are unchanged.
+     * @reason Skips TextureViewAndSampler allocation when unchanged and forwards directly on miss.
      */
     @Overwrite
     public void setUniform(String name, @Nullable GpuTextureView textureView, @Nullable GpuSampler sampler) {
@@ -122,7 +107,14 @@ public abstract class FrontendRenderPassMixin {
                     && prev.sampler() == sampler) {
                 return;
             }
-            this.setUniform(name, new TextureViewAndSampler(textureView, sampler));
+            TextureViewAndSampler next = new TextureViewAndSampler(textureView, sampler);
+            this.uniforms.put(name, next);
+            if (this.boundPipeline != null) {
+                int uniformIndex = this.boundPipeline.uniformIndices().getOrDefault(name, -1);
+                if (uniformIndex != -1) {
+                    this.backend.setUniform(uniformIndex, next);
+                }
+            }
         } else {
             if (textureView != null || sampler != null) {
                 throw new IllegalArgumentException("textureView and sampler must both or neither be null");

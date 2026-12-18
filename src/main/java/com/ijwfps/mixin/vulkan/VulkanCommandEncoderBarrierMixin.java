@@ -16,9 +16,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * Narrows RenderPearl's blanket {@code ALL_COMMANDS -> ALL_COMMANDS} pipeline barriers to exact
- * producer and consumer stages/access masks using reusable off-heap {@code VkDependencyInfo} structs.
- * Priority 1100 ensures Iris's {@code submitRenderPass} {@code WrapOperation} executes outside ours.
+ * Narrows RenderPearl's blanket {@code ALL_COMMANDS -> ALL_COMMANDS} pipeline barriers to
+ * spec-compliant producer/consumer stage and access masks using reusable off-heap
+ * {@code VkDependencyInfo} structs. Priority 1100 ensures Iris's {@code submitRenderPass}
+ * {@code WrapOperation} executes outside ours.
  */
 @Mixin(value = VulkanCommandEncoder.class, priority = 1100)
 public abstract class VulkanCommandEncoderBarrierMixin {

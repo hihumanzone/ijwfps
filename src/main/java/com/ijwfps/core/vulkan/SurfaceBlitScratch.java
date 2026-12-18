@@ -12,11 +12,12 @@ import org.lwjgl.vulkan.VkMemoryBarrier2;
 import org.lwjgl.vulkan.VkOffset3D;
 
 /**
- * Off-heap reusable synchronization2 and image-blit structs for swapchain presentation.
+ * Reusable off-heap synchronization2 and image-blit structs owned per {@code VulkanCommandEncoder}
+ * and deterministically freed after {@code VulkanQueue.waitIdle()} on encoder teardown.
  *
- * <p>Eliminates three {@code MemoryStack.stackPush()} frames per swapchain blit in both
- * {@code VulkanGpuSurface} and {@code D3D12GpuSurface}. Confined via {@link ThreadLocal}
- * (strictly used by the Render thread).
+ * <p>Preserves vanilla RenderPearl's exact pre-blit and post-blit barriers, including the
+ * post-blit {@code VkMemoryBarrier2} protecting {@code mainRenderTarget} against inter-frame
+ * write-after-read hazards on both native Vulkan and Windows D3D12 interop surfaces.
  */
 public final class SurfaceBlitScratch {
     private static final int IMAGE_LAYOUT_UNDEFINED = 0;
@@ -26,18 +27,14 @@ public final class SurfaceBlitScratch {
     private static final int QUEUE_FAMILY_IGNORED = -1;
     private static final int QUEUE_FAMILY_EXTERNAL = -2;
 
-    private static final ThreadLocal<SurfaceBlitScratch> THREAD_LOCAL =
-            ThreadLocal.withInitial(SurfaceBlitScratch::new);
-
     private final VkImageMemoryBarrier2.Buffer preImageBarriers = VkImageMemoryBarrier2.calloc(1);
     private final VkDependencyInfo preDepInfo = VkDependencyInfo.calloc();
     private final VkImageBlit.Buffer blitRegion = VkImageBlit.calloc(1);
     private final VkImageMemoryBarrier2.Buffer postImageBarriers = VkImageMemoryBarrier2.calloc(1);
     private final VkMemoryBarrier2.Buffer postMemBarriers = VkMemoryBarrier2.calloc(1);
-    private final VkDependencyInfo postDepVulkanOnly = VkDependencyInfo.calloc();
-    private final VkDependencyInfo postDepD3d12 = VkDependencyInfo.calloc();
+    private final VkDependencyInfo postDepInfo = VkDependencyInfo.calloc();
 
-    private SurfaceBlitScratch() {
+    public SurfaceBlitScratch() {
         VkImageMemoryBarrier2 pre = this.preImageBarriers.get(0);
         pre.sType$Default();
         pre.srcStageMask(0L);
@@ -70,21 +67,21 @@ public final class SurfaceBlitScratch {
         VkImageMemoryBarrier2 post = this.postImageBarriers.get(0);
         post.sType$Default();
         post.oldLayout(IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        post.dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR);
+        post.dstAccessMask(0L);
         initColorRange(post.subresourceRange());
 
         VkMemoryBarrier2 mem = this.postMemBarriers.get(0);
         mem.sType$Default();
-        mem.srcStageMask(4096L);
-        mem.srcAccessMask(2048L);
-        mem.dstStageMask(65536L);
-        mem.dstAccessMask(98304L);
+        mem.srcAccessMask(KHRSynchronization2.VK_ACCESS_2_TRANSFER_READ_BIT_KHR);
+        mem.dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR);
+        mem.dstAccessMask(
+                KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR
+                        | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR);
 
-        this.postDepVulkanOnly.sType$Default();
-        this.postDepVulkanOnly.pImageMemoryBarriers(this.postImageBarriers);
-
-        this.postDepD3d12.sType$Default();
-        this.postDepD3d12.pMemoryBarriers(this.postMemBarriers);
-        this.postDepD3d12.pImageMemoryBarriers(this.postImageBarriers);
+        this.postDepInfo.sType$Default();
+        this.postDepInfo.pMemoryBarriers(this.postMemBarriers);
+        this.postDepInfo.pImageMemoryBarriers(this.postImageBarriers);
     }
 
     private static void initColorRange(VkImageSubresourceRange range) {
@@ -93,10 +90,6 @@ public final class SurfaceBlitScratch {
         range.levelCount(1);
         range.baseArrayLayer(0);
         range.layerCount(1);
-    }
-
-    public static SurfaceBlitScratch get() {
-        return THREAD_LOCAL.get();
     }
 
     public void blitVulkan(
@@ -117,13 +110,13 @@ public final class SurfaceBlitScratch {
         VkImageMemoryBarrier2 post = this.postImageBarriers.get(0);
         post.srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_BLIT_BIT_KHR);
         post.srcAccessMask(KHRSynchronization2.VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR);
-        post.dstStageMask(0L);
-        post.dstAccessMask(0L);
         post.newLayout(IMAGE_LAYOUT_PRESENT_SRC_KHR);
         post.srcQueueFamilyIndex(QUEUE_FAMILY_IGNORED);
         post.dstQueueFamilyIndex(QUEUE_FAMILY_IGNORED);
         post.image(swapchainImage);
-        KHRSynchronization2.vkCmdPipelineBarrier2KHR(cmd, this.postDepVulkanOnly);
+
+        this.postMemBarriers.get(0).srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_BLIT_BIT_KHR);
+        KHRSynchronization2.vkCmdPipelineBarrier2KHR(cmd, this.postDepInfo);
     }
 
     public void blitD3d12(
@@ -135,23 +128,23 @@ public final class SurfaceBlitScratch {
             int srcMipLevel,
             int graphicsQueueFamilyIndex) {
         VkImageMemoryBarrier2 pre = this.preImageBarriers.get(0);
-        pre.dstStageMask(4096L);
-        pre.dstAccessMask(4096L);
+        pre.dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR);
+        pre.dstAccessMask(KHRSynchronization2.VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR);
         pre.image(vkBlitTarget);
         KHRSynchronization2.vkCmdPipelineBarrier2KHR(cmd, this.preDepInfo);
 
         recordFlipBlit(cmd, srcImage, vkBlitTarget, copyWidth, copyHeight, srcMipLevel);
 
         VkImageMemoryBarrier2 post = this.postImageBarriers.get(0);
-        post.srcStageMask(4096L);
-        post.srcAccessMask(4096L);
-        post.dstStageMask(65536L);
-        post.dstAccessMask(0L);
+        post.srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR);
+        post.srcAccessMask(KHRSynchronization2.VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR);
         post.newLayout(IMAGE_LAYOUT_GENERAL);
         post.srcQueueFamilyIndex(graphicsQueueFamilyIndex);
         post.dstQueueFamilyIndex(QUEUE_FAMILY_EXTERNAL);
         post.image(vkBlitTarget);
-        KHRSynchronization2.vkCmdPipelineBarrier2KHR(cmd, this.postDepD3d12);
+
+        this.postMemBarriers.get(0).srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR);
+        KHRSynchronization2.vkCmdPipelineBarrier2KHR(cmd, this.postDepInfo);
     }
 
     private void recordFlipBlit(
@@ -178,5 +171,14 @@ public final class SurfaceBlitScratch {
                 IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                 this.blitRegion,
                 0);
+    }
+
+    public void free() {
+        this.preImageBarriers.free();
+        this.preDepInfo.free();
+        this.blitRegion.free();
+        this.postImageBarriers.free();
+        this.postMemBarriers.free();
+        this.postDepInfo.free();
     }
 }

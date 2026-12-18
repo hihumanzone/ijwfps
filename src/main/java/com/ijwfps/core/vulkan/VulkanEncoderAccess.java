@@ -1,11 +1,13 @@
 package com.ijwfps.core.vulkan;
 
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.vulkan.VkCommandBuffer;
-import org.lwjgl.vulkan.VkDevice;
 
 /**
- * Internal bridge exposed by {@code VulkanCommandEncoderMixin} to collaborating Vulkan mixins and helpers.
+ * Internal bridge on {@code VulkanCommandEncoder} providing access to reusable off-heap
+ * {@link DescriptorScratch}, per-submit {@link FrameDescriptorCache}, scoped barrier emission,
+ * and coalesced staged vertex+index buffer uploads.
  */
 public interface VulkanEncoderAccess {
     DescriptorScratch ijwfps$scratch();
@@ -16,14 +18,12 @@ public interface VulkanEncoderAccess {
 
     void ijwfps$queueDestroyBufferView(long vkBufferView);
 
-    void ijwfps$invalidateFramebufferView(long vkImageView);
-
-    VkDevice ijwfps$vkDevice();
-
-    void ijwfps$copyToBufferNoBarrier(
-            GpuBuffer source, long sourceOffset, GpuBuffer target, long targetOffset, long length);
-
-    void ijwfps$emitBufferBarrier();
-
     void ijwfps$emitTransientBufferBarrier(VkCommandBuffer transientCmd);
+
+    void ijwfps$copyStagedBuffers(
+            GpuBuffer stagingBuffer,
+            GpuBuffer vertexGpuBuffer,
+            @Nullable GpuBuffer indexGpuBuffer,
+            long vertexBufferSize,
+            long indexBufferSize);
 }

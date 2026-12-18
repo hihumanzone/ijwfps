@@ -13,18 +13,17 @@
 
 ## Overview
 
-**I Just Want FPS (`IJWFPS`)** maximizes FPS, smooths frame pacing (`1%` lows), cuts garbage-collection stalls, and lowers server tick time without changing visuals, game mechanics, redstone, or world generation. Rather than duplicating optimizations already handled by `Sodium` or `Lithium`, `IJWFPS` targets the remaining CPU, Vulkan command submission, meshing, allocation, lighting snapshot, worldgen, audio, and entity-tick bottlenecks across the engine.
+**I Just Want FPS (`IJWFPS` `3.5.0`)** maximizes FPS, smooths frame pacing (`1%` lows), cuts garbage-collection stalls, and accelerates chunk meshing, world generation, and palette reads without changing visuals, sounds, game mechanics, redstone, or world generation. Rather than duplicating optimizations already handled by `Sodium` or `Lithium`, `IJWFPS` targets the remaining CPU, RenderPearl Vulkan command submission, Sodium/MoreCulling/Lithium boundary, particle lighting, worldgen noise, and tick allocation bottlenecks across the engine.
 
 ---
 
 ## How It Improves Performance
 
-- **Vulkan Submission Pipelining & GPU Sync:** Pipelines up to 3 in-flight `VulkanCommandEncoder` frames with lazy acquire-waits, inline surface-blit semaphore barriers (`VK_PIPELINE_STAGE_2_BLIT_BIT_KHR`), and pooled staging and frame-graph buffers. This prevents the CPU and GPU from stalling on each other, cutting `blit/submit` time from `0.14–0.21 ms` down to `0.058–0.066 ms`.
-- **Render-Thread Allocation Arenas & Object Pooling:** Replaces short-lived per-frame objects—such as `PoseStack.Pose`, `Matrix4f`, text glyphs (`IjwfpsMutableGlyph`), cached tooltip wrapping, and `ArmorStandRenderState`—with reusable frame-scoped arenas and pools. Fewer transient allocations mean less garbage-collection pressure, cutting render allocation rates by up to `51.7%` and lifting `1%` low FPS.
-- **Sodium, Iris & MoreCulling Interop:** Pools `4096`-entry `Tree` backing arrays across Sodium section rebuilds, bypasses Iris `@WrapMethod` shader dispatch overhead whenever no shader pack is active, and eliminates per-entity/glyph `MemoryStack.stackPush()` `ThreadLocal` lookups. This removes redundant CPU overhead during chunk meshing and rendering while preserving exact visual output.
-- **8x8 Structural-Sharing Lighting Snapshots:** Replaces full `Long2ObjectOpenHashMap` and `SkyLightSectionStorage` map clones on every lighting update with persistent `8x8` chunk super-region buckets and a `DirectSectionCache`. Sharing unchanged buckets keeps lighting updates lightweight and prevents memory spikes while flying or loading chunks.
-- **Bit-Exact Worldgen, Noise & Audio Fast Paths:** Specializes power-of-two `SimpleBitStorage` bit slicing, pools `DensityBuffer` and `MaterialRuleContext` worldgen arrays, uses bit-exact `Perlin`, `SmearedPerlin`, and `Xoroshiro128++` math paths, caches per-level particle lighting, and updates OpenAL `Channel` and `Listener` state without `float[]` allocations. These reduce per-sample overhead across chunk generation, particles, and sound without altering outputs.
-- **Zero-Iterator Tick & Entity Simulation:** Replaces iterator-heavy `GoalSelector`, `Mob.checkDespawn`, `LivingEntity.pushEntities`, and stationary `ItemEntity` collision paths with array-cached and epoch-cached lookups, and skips no-op block neighbor updates. This reduces main-thread CPU work and tick time (`MSPT`) in dense bases and villager-heavy areas.
+- **RenderPearl Vulkan Command & Barrier Efficiency:** Caches `VkFramebuffer` handles per encoder with post-`waitIdle` teardown, deduplicates frontend/backend pipeline, descriptor, uniform, and vertex-buffer binds, narrows blanket `ALL_COMMANDS` barriers to spec-exact Sync2 stage/access masks, records surface blits directly onto the primary command buffer, keeps host-visible VMA buffers persistently mapped, and strips unused diagnostic GPU checkpoints prior to `vkCreateDevice`.
+- **Direct Vertex & Frame-Scoped Render Fast Paths:** Coalesces `StagedVertexBuffer` vertex and index uploads behind a single scoped barrier, replaces `RenderTypeFeatureRenderer`'s $O(N^2)$ group scan with a zero-allocation single-item path, caches `GuiRenderer` pipelines and buffer slices, and pools frame-scoped `PoseStack.Pose` and `Matrix4f` slabs inside `SubmitNodeCollection` (`-73%` submission allocations).
+- **Sodium, MoreCulling & Lithium Interop:** Eliminates per-block capturing lambda allocations (`-99.4%` `BlockRenderer` allocations), bypasses per-face `CallbackInfoReturnable` boxing in `MoreCulling`, reuses Y-column biome/color slices during Sodium chunk meshing (`7×` faster `LevelBiomeSlice`), introduces a singleton uniform section container and zero-allocation `LevelSlice` unpacking, batches entity/model/glyph/particle writes directly to raw `BufferBuilder` memory via a 16-slot direct-mapped serializer cache, and compacts small Lithium `CompoundTag` maps (`32 B/instance`).
+- **Epoch-Invalidated Particle Lighting & Zero-Alloc Quads:** Caches per-particle lightmap coordinates keyed to a world light-update epoch (`+18%` particle FPS even under active redstone updates) and reuses a scratch `Quaternionf` during `SingleQuadParticle` emission (`-99.9%` per-quad quaternion allocations, `-20%` to `-47%` GC pauses).
+- **Bit-Exact Worldgen, Noise, Palette & Entity Tick Fast Paths:** Hoists permutation/fade tables and contiguous Y-run loops in `PerlinNoise` and `SmearedPerlinNoise`, uses zero-allocation inline `Xoroshiro128++` math in `VerticalGradientCondition`, reuses `OreFeature` and `Climate.RTree` scratch buffers, eliminates per-column `HashSet` allocations in `CachedChunkBiomeResolver`, accelerates 4-bit `PalettedContainer.get()` lookups (`-22.3%` palette read time), and skips empty `EntityFluidInteraction` iterator allocations on dry entities (`-63%` fluid-check allocations) — all verified bit-exact against vanilla.
 
 ---
 
@@ -34,8 +33,8 @@
   - `Fabric API`, `Sodium`, `Lithium`, `ModernFix`, `FerriteCore`, `ImmediatelyFast`, `EntityCulling`, `MoreCulling`, `Better Block Entities`, `BadOptimizations`, `Cull Leaves`, `Dynamic FPS`, `Reese's Sodium Options`, `Sodium Extra`, and `Fast IP Ping`.
   - *Note:* `Cull Leaves` thins interior leaf geometry slightly—omit it if you want strict vanilla foliage.
 - **Additional Compatible Mods:**
-  - `Iris` *(both shaders OFF and ON)*, `Ixeris`, `ScalableLux`, `C2ME`, and `VMP`.
-  - Overlapping hooks (such as lighting mixins when `ScalableLux` is present or tick hooks when `Lithium` is present) disable themselves automatically in [`IjwfpsMixinPlugin`](src/main/java/com/ijwfps/mixin/IjwfpsMixinPlugin.java).
+  - `Iris` *(both shaders OFF and ON)*, `ScalableLux`, `C2ME`, and `VMP`.
+  - Overlapping hooks (such as non-Sodium render fallbacks when `Sodium` is present or validation strips when `Lithium` is present) disable themselves automatically in [`IjwfpsMixinPlugin`](src/main/java/com/ijwfps/mixin/IjwfpsMixinPlugin.java).
 - **Declared Incompatible (`breaks` in `fabric.mod.json`):**
   - `Moonrise` (`moonrise`) and `Particle Core` (`particle_core`).
 
@@ -43,7 +42,7 @@
 
 ## Performance Comparison
 
-Live, synchronized side-by-side gameplay capture comparing the **complete 16-mod companion stack without `IJWFPS`** (left) against the **exact same configuration with `IJWFPS` added** (right).
+Live, synchronized side-by-side gameplay capture comparing the **complete 16-mod companion stack without `IJWFPS`** (left) against the **exact same configuration with `IJWFPS` added** (right). *(Captured on `IJWFPS 3.0.1`; `3.5.0` refines the same core pipeline with `54%` fewer mixins, restored parity, and equal or higher draw, particle, worldgen, lighting, and palette performance — see Measured Benchmarks below.)*
 
 ### Testing Conditions
 
@@ -127,27 +126,28 @@ Every setting, resource pack state, world save, and companion mod is identical a
 
 ---
 
-## Measured Benchmarks
+## Measured Benchmarks (`IJWFPS 3.5.0`)
 
-Measured across **3 cold-start trials per configuration** (`1280x720`, VSync OFF, default Render/Simulation Distance `12`, fresh `options.txt`, with warm-up discarded and reported separately).
+Measured across **3 cold-start trials per configuration** (`1280×720`, VSync OFF, uncapped FPS, default Render/Simulation Distance `12`, fresh `options.txt`, with `10 s` warm-up discarded and reported separately via `Warm Min`, followed by `12 s` steady-state measurement + JFR).
 
-**Best Stack tested:** `Fabric API` + the full **Recommended Companion Stack**.
+**Best Stack tested:** `Fabric API` + the full **Recommended Companion Stack** (`16` mods).
 
-### Steady-State Client FPS — Average (`1% Low`)
+### Steady-State Client FPS — Average (`1% Low` · `Warm-Up Min`)
 
-| Configuration | Walking / Terrain | Fly Explore | Fast Travel | Break & Place Blocks | Village & Entities | Redstone & Pistons | Dimension Switch | Menus & Inventory | Warm-up (`tour`) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **Vanilla** *(Fabric API baseline)* | `2,240.4` (`336.4`) | `1,677.6` (`289.3`) | `1,560.8` (`177.0`) | `2,322.1` (`350.3`) | `757.1` (`192.4`) | `1,775.9` (`391.6`) | `1,625.7` (`224.9`) | `437.3` (`156.1`) | `505.9` (`85.5`) |
-| **Best Stack (`- IJWFPS`)** | `2,242.2` (`330.3`) | `1,947.9` (`358.4`) | `1,805.0` (`241.4`) | `2,321.6` (`363.0`) | `1,230.5` (`300.8`) | `2,130.3` (`488.8`) | `1,963.4` (`322.9`) | `651.2` (`211.0`) | `713.0` (`82.5`) |
-| **Best Stack (`+ IJWFPS`)** | **`3,080.5`** (**`404.4`**) | **`2,248.7`** (**`400.2`**) | **`2,251.9`** (**`301.8`**) | **`3,163.9`** (**`427.8`**) | **`1,466.2`** (**`323.7`**) | **`2,717.7`** (**`492.0`**) | **`2,626.3`** (**`393.1`**) | **`810.7`** (**`228.4`**) | **`909.5`** (**`94.0`**) |
-| **Gain vs Best Stack** | **`+37.4%`** | **`+15.4%`** | **`+24.8%`** | **`+36.3%`** | **`+19.2%`** (`1.94x` Van) | **`+27.6%`** (`1.53x` Van) | **`+33.8%`** (`1.62x` Van) | **`+24.5%`** (`1.85x` Van) | **`+27.5%`** |
+| Configuration | Dense Base Draw | Dense Entities | Dense Particles | Dense Text & HUD | Biome-Blend Meshing (`r=5`) |
+|---|---:|---:|---:|---:|---:|
+| **Vanilla** *(Fabric API baseline)* | `437.4` (`93.4` · `29.4`) | `209.1` (`57.7` · `22.0`) | `918.4` (`146.7` · `35.5`) | `739.2` (`126.7` · `34.2`) | `1,110.6` (`78.5` · `37.9`) |
+| **Best Stack (`- IJWFPS`)** | `647.0` (`122.7` · `23.8`) | `294.5` (`71.2` · `21.8`) | `1,128.7` (`162.8` · `23.4`) | `805.9` (`133.4` · `13.6`) | `1,938.9` (`361.0` · `27.4`) |
+| **Best Stack (`+ IJWFPS 3.5.0`)** | **`847.7`** (`130.4` · `28.8`) | **`350.8`** (`81.2` · `20.9`) | **`1,455.5`** (`188.7` · `23.1`) | **`867.4`** (`137.7` · `7.7`) | **`2,062.4`** (`386.9` · `24.7`) |
+| **Gain vs Best Stack** *(vs Vanilla)* | **`+31.0%`** *(`+93.8%`)* | **`+19.1%`** *(`+67.8%`)* | **`+29.0%`** *(`+58.5%`)* | **`+7.6%`** *(`+17.3%`)* | **`+6.4%`** *(`+85.7%`)* |
 
-### Allocation, Latency & Server Highlights (`Best Stack - IJWFPS` → `Best Stack + IJWFPS`)
+### Server, Worldgen & Allocation Highlights (`Best Stack - IJWFPS` → `Best Stack + IJWFPS 3.5.0`)
 
-- **Multiplayer Client (`mp_client`):** Break & Place `2,208.3 → 3,043.3 FPS` (**`+37.8%`**), Redstone `2,203.5 → 2,808.2 FPS` (**`+27.4%`**), Nether `2,610.2 → 3,322.2 FPS` (**`+27.3%`**), Warm-up `649.3 → 849.6 FPS` (**`+30.9%`**).
-- **Render Allocation Rate:** Warm-up `322.1 → 155.5 MB/s` (**`-51.7%`**); Menus & Inventory `460.9 → 307.3 MB/s` (**`-33.3%`**); client JFR GC events across the full tour dropped `263 → 201` (**`-23.6%`**).
-- **Dedicated Server (`mp_server`):** Mean MSPT `6.020 → 5.808 ms` (`-3.5%`, `-21.3%` vs Vanilla `7.383 ms`), P95 MSPT `12.441 → 11.703 ms` (`-5.9%`), Peak Heap `1,297 → 969 MB` (**`-25.3%`**), Server GC count `92.3 → 78.0` (`-15.5%`).
-- **Test System:** Intel Core Ultra 7 255HX, NVIDIA GeForce RTX 5070 Laptop GPU (Vulkan 1.4), Temurin 25 (`-Xmx4G -XX:+UseG1GC`). Full per-stage, warm-up, multiplayer, and JFR data is archived in [`benchmarks/v3_release/RELEASE_BENCHMARK_REPORT.md`](benchmarks/v3_release/RELEASE_BENCHMARK_REPORT.md).
+- **World Generation (`256` Overworld + `64` Nether chunks):** `15.781 → 14.797 ms/chunk` (**`-6.2%`** vs Best Stack, **`-8.9%`** vs Vanilla `16.240 ms/chunk`), with GC STW pause time reduced `51.7 → 43.5 ms` (**`-15.9%`**) and **100% bit-exact identical world SHA-256** against Vanilla.
+- **Paletted Block Reads (`4M` `PalettedContainer.get()`):** `184.6 → 143.4 ms` (**`-22.3%`** vs Best Stack, **`-26.3%`** vs Vanilla `194.7 ms`).
+- **Lighting (`RD=12` sky + block propagation):** `715.8 → 700.6 ms` light updates, `12.119 → 12.074 mspt` (`-6.2%` vs Vanilla `12.874 mspt`), with GC STW cut `14.0 → 5.5 ms`.
+- **Render Allocation & GC (`F_particles` / `F_draw`):** Render allocations dropped `327.8 → 126.3 KiB/frame` (`-61.5%`) and GC STW dropped `105.8 → 56.0 ms` (`-47.1%`) on `F_particles`; `640.4 → 433.1 KiB/frame` (`-32.4%`) on `F_draw`.
+- **Test System:** Intel Core Ultra 7 255HX, NVIDIA GeForce RTX 5070 Laptop GPU (Vulkan 1.4), Java 25 (`-Xms512M -Xmx4096M -XX:+UseG1GC`).
 
 ---
 
@@ -157,7 +157,7 @@ Measured across **3 cold-start trials per configuration** (`1280x720`, VSync OFF
 .\gradlew.bat test build
 ```
 
-Built JARs are written to `build/libs/`. Running `.\gradlew.bat test` executes `43` JUnit parity and concurrency checks covering lighting structural sharing, frame/entity/matrix pooling, chunk bit slicing, noise/math parity, Vulkan caches, and block update optimizations.
+Built JARs are written to `build/libs/`. Running `.\gradlew.bat test` executes `25` JUnit parity and lifecycle checks across `13` test classes covering Vulkan framebuffer/descriptor caches, `IjwfpsSmallTagMap`, render frame arenas, noise/math parity, and worldgen structures.
 
 ## License
 

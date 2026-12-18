@@ -76,4 +76,27 @@ class FramebufferCacheTest {
             assertEquals(5000L + i, cache.findArray(1L, 64, 64, 1, new long[] {i * 10L}, 1));
         }
     }
+
+    @Test
+    void invalidationBusHandlesConcurrentPublishAndDrainWithoutToctouErrors() throws Exception {
+        FramebufferInvalidationBus.INSTANCE.resetForTest();
+        List<Long> deferred = new ArrayList<>();
+        FramebufferCache cache = new FramebufferCache(32, deferred::add, fb -> {});
+        cache.insertRaw(1L, 64, 64, 1, new long[] {999L}, 7777L);
+
+        Thread publisher = new Thread(() -> {
+            for (long i = 1; i <= 2000; i++) {
+                FramebufferInvalidationBus.INSTANCE.publishClosedView(i);
+            }
+        });
+        publisher.start();
+        for (int i = 0; i < 500; i++) {
+            cache.syncInvalidations();
+        }
+        publisher.join();
+        cache.syncInvalidations();
+
+        assertEquals(0L, cache.findArray(1L, 64, 64, 1, new long[] {999L}, 1));
+        assertTrue(deferred.contains(7777L));
+    }
 }

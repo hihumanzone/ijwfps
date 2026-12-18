@@ -8,8 +8,6 @@ import net.caffeinemc.mods.sodium.client.world.PalettedContainerROExtension;
 import net.caffeinemc.mods.sodium.client.world.biome.LevelBiomeSlice;
 import net.caffeinemc.mods.sodium.client.world.cloned.ChunkRenderContext;
 import net.caffeinemc.mods.sodium.client.world.cloned.ClonedChunkSection;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -55,12 +53,11 @@ public abstract class SodiumLevelBiomeSliceMixin implements IjwfpsBiomeSliceAcce
     private @Nullable Holder<Biome> ijwfps$singleGlobalBiome;
 
     @Unique
-    private int ijwfps$blendRadius = 2;
+    private int ijwfps$blendRadius = 14;
 
-    @Inject(method = "update", at = @At("HEAD"))
-    private void ijwfps$captureBlendRadius(ClientLevel level, ChunkRenderContext context, CallbackInfo ci) {
-        Integer r = Minecraft.getInstance().options.biomeBlendRadius().get();
-        this.ijwfps$blendRadius = r != null ? Math.max(0, Math.min(r, 14)) : 2;
+    @Override
+    public void ijwfps$setBlendRadius(int blendRadius) {
+        this.ijwfps$blendRadius = Math.max(0, Math.min(blendRadius, 14));
     }
 
     /**

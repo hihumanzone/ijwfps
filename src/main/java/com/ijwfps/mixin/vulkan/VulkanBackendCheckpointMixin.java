@@ -1,10 +1,11 @@
 package com.ijwfps.mixin.vulkan;
 
-import com.ijwfps.IjwfpsConfig;
 import com.mojang.renderpearl.api.device.GpuDebugOptions;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.backend.vulkan.VulkanBackend;
 import com.mojang.renderpearl.backend.vulkan.VulkanFeatureSets;
+import com.mojang.renderpearl.backend.vulkan.init.FeatureSet;
+import java.util.HashSet;
 import java.util.Set;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -14,9 +15,10 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Keeps {@code VulkanBackend.createDevice()} on {@code NoopCheckpointExtension.INSTANCE} whenever
- * Vulkan validation layers and {@code -Dijwfps.vulkanCheckpoints=true} are both inactive,
- * eliminating 16-26+ driver diagnostic checkpoint commands and heap Checkpoint wrappers per frame.
+ * Strips GPU diagnostic checkpoint extensions ({@code VK_NV_device_diagnostic_checkpoints} and
+ * {@code VK_AMD_buffer_marker}) from optional Vulkan device feature sets BEFORE {@code vkCreateDevice}
+ * whenever validation layers are inactive, keeping both the driver and RenderPearl on the zero-overhead
+ * non-diagnostic path.
  */
 @Mixin(VulkanBackend.class)
 public abstract class VulkanBackendCheckpointMixin {
@@ -29,19 +31,26 @@ public abstract class VulkanBackendCheckpointMixin {
             int applicationVersion,
             GpuDebugOptions debugOptions,
             CallbackInfoReturnable<GpuDevice> cir) {
-        this.ijwfps$allowCheckpoints =
-                IjwfpsConfig.VULKAN_CHECKPOINTS_ENABLED || debugOptions.useValidationLayers();
+        this.ijwfps$allowCheckpoints = debugOptions.useValidationLayers();
     }
 
     @Redirect(
             method = "createDevice",
-            at = @At(value = "INVOKE", target = "Ljava/util/Set;contains(Ljava/lang/Object;)Z"))
-    private boolean ijwfps$skipNonDebugCheckpoints(Set<?> enabledFeatureSets, Object featureSet) {
-        if (!this.ijwfps$allowCheckpoints
-                && (featureSet == VulkanFeatureSets.AMD_BUFFER_MARKER_FEATURESET
-                        || featureSet == VulkanFeatureSets.NV_DIAGNOSTIC_CHECKPOINT_FEATURESET)) {
-            return false;
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lcom/mojang/renderpearl/backend/vulkan/VulkanFeatureSets;optionalFeatureSets()Ljava/util/Set;"))
+    private Set<FeatureSet> ijwfps$stripNonDebugCheckpointFeatureSets() {
+        Set<FeatureSet> base = VulkanFeatureSets.optionalFeatureSets();
+        if (this.ijwfps$allowCheckpoints) {
+            return base;
         }
-        return enabledFeatureSets.contains(featureSet);
+        Set<FeatureSet> filtered = new HashSet<>(base.size());
+        for (FeatureSet fs : base) {
+            if (fs != VulkanFeatureSets.AMD_BUFFER_MARKER_FEATURESET
+                    && fs != VulkanFeatureSets.NV_DIAGNOSTIC_CHECKPOINT_FEATURESET) {
+                filtered.add(fs);
+            }
+        }
+        return filtered;
     }
 }

@@ -6,8 +6,6 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.caffeinemc.mods.sodium.client.world.PalettedContainerROExtension;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.util.ZeroBitStorage;
-import net.minecraft.world.level.chunk.Palette;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.level.chunk.Strategy;
@@ -159,20 +157,5 @@ public final class IjwfpsUniformContainer<T>
                 }
             }
         }
-    }
-
-    /**
-     * Checks whether a {@link net.minecraft.util.BitStorage} and {@link Palette} represent an
-     * initialized uniform section without allocating.
-     */
-    public static <T> @Nullable T extractIfUniform(Object storage, Palette<T> palette) {
-        if (storage instanceof ZeroBitStorage) {
-            try {
-                return palette.valueFor(0);
-            } catch (IllegalStateException ignored) {
-                return null;
-            }
-        }
-        return null;
     }
 }

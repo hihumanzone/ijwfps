@@ -29,7 +29,6 @@ final class SmearedPerlinParityTest {
             RandomSource rnd = RandomSource.create(seed);
             SmearedPerlinNoise noise = new SmearedPerlinNoise(rnd, fudge);
             byte[] perms = extractPermsViaParityProbe(seed);
-            int[] unpacked = SmearedPerlinFastPath.unpackPerms(perms);
             double[] offsets = extractOffsets(seed);
 
             for (int vIdx = 0; vIdx < volumes.length; vIdx++) {
@@ -48,21 +47,13 @@ final class SmearedPerlinParityTest {
 
                 noise.addToVolume(vanilla, vol, xzs, ys, amp);
                 SmearedPerlinFastPath.addToVolume(
-                        fast.asArrayUnsafe(),
-                        vol.sizeX(),
-                        vol.sizeY(),
-                        vol.sizeZ(),
-                        vol.minBlockX(),
-                        vol.minBlockY(),
-                        vol.minBlockZ(),
-                        vol.stepBlockX(),
-                        vol.stepBlockY(),
-                        vol.stepBlockZ(),
-                        unpacked,
+                        perms,
                         offsets[0],
                         offsets[1],
                         offsets[2],
                         fudge,
+                        fast,
+                        vol,
                         xzs,
                         ys,
                         amp);

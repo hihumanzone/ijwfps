@@ -64,13 +64,20 @@ public abstract class SodiumLevelColorCacheMixin {
     @Final
     private int sizeXZ;
 
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void ijwfps$syncBiomeBlendRadius(LevelBiomeSlice biomeData, int blendRadius, CallbackInfo ci) {
+        if (biomeData instanceof IjwfpsBiomeSliceAccess access) {
+            access.ijwfps$setBlendRadius(this.blendRadius);
+        }
+    }
+
     @Inject(method = "updateColorBuffers", at = @At("HEAD"), cancellable = true)
     private void ijwfps$fastUpdateColorBuffers(
             int relY, ColorResolver resolver, @Coerce Object sliceObj, CallbackInfo ci) {
-        if (!(this.biomeData instanceof IjwfpsBiomeSliceAccess biomeAccess)) {
+        if (!(this.biomeData instanceof IjwfpsBiomeSliceAccess biomeAccess)
+                || !(sliceObj instanceof IjwfpsColorSlice targetSlice)) {
             return;
         }
-        IjwfpsColorSlice targetSlice = (IjwfpsColorSlice) sliceObj;
         int secY = (this.minBlockY + relY - biomeAccess.ijwfps$blockY()) >> 4;
         if (biomeAccess.ijwfps$isUniformPlaneY(secY)) {
             Object[] allSlices = (Object[]) this.slices.get(resolver);

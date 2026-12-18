@@ -3,17 +3,23 @@ package com.ijwfps.core.vulkan;
 import java.util.function.LongConsumer;
 
 /**
- * Compact inline cache for persistent {@code VkBufferView} handles associated with a single {@code VulkanGpuBuffer}.
- * Eliminates repeated {@code vkCreateBufferView} + {@code vkDestroyBufferView} calls on static texel buffers.
+ * Bounded compact inline cache for persistent {@code VkBufferView} handles associated with a single
+ * {@code VulkanGpuBuffer}. Capped at {@value #MAX_ENTRIES} entries so linear scan stays O(1) and
+ * dynamic ring buffers never accumulate unbounded views.
  */
 public final class BufferViewCache {
     private static final int INITIAL_CAP = 4;
+    public static final int MAX_ENTRIES = 16;
 
     private long[] offsets = new long[INITIAL_CAP];
     private long[] ranges = new long[INITIAL_CAP];
     private int[] formats = new int[INITIAL_CAP];
     private long[] views = new long[INITIAL_CAP];
     private int size;
+
+    public boolean isFull() {
+        return this.size >= MAX_ENTRIES;
+    }
 
     public long find(long offset, long range, int vkFormat) {
         for (int i = 0; i < this.size; i++) {
@@ -24,12 +30,12 @@ public final class BufferViewCache {
         return 0L;
     }
 
-    public void put(long offset, long range, int vkFormat, long vkBufferView) {
-        if (vkBufferView == 0L) {
-            return;
+    public boolean put(long offset, long range, int vkFormat, long vkBufferView) {
+        if (vkBufferView == 0L || this.size >= MAX_ENTRIES) {
+            return false;
         }
         if (this.size == this.offsets.length) {
-            int nextCap = this.offsets.length << 1;
+            int nextCap = Math.min(MAX_ENTRIES, this.offsets.length << 1);
             long[] nOffsets = new long[nextCap];
             long[] nRanges = new long[nextCap];
             int[] nFormats = new int[nextCap];
@@ -48,6 +54,7 @@ public final class BufferViewCache {
         this.ranges[idx] = range;
         this.formats[idx] = vkFormat;
         this.views[idx] = vkBufferView;
+        return true;
     }
 
     public void destroyAll(LongConsumer vkBufferViewDestroyer) {

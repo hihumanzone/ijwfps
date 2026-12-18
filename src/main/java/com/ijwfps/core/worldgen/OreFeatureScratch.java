@@ -2,6 +2,7 @@ package com.ijwfps.core.worldgen;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.Arrays;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.WorldGenLevel;
@@ -34,8 +35,13 @@ public final class OreFeatureScratch {
     private long lastKey;
     private LevelChunkSection lastSection;
     private WorldGenLevel activeLevel;
+    private final Function<BlockPos, BlockState> getBlockStateFn = this::getBlockState;
 
     private OreFeatureScratch() {}
+
+    public Function<BlockPos, BlockState> getBlockStateFunction() {
+        return this.getBlockStateFn;
+    }
 
     public double[] acquireData(int requiredLen) {
         if (requiredLen > MAX_POOLED_DATA_LEN) {

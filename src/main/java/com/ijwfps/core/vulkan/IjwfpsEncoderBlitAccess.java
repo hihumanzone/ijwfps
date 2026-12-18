@@ -3,11 +3,16 @@ package com.ijwfps.core.vulkan;
 import org.lwjgl.vulkan.VkCommandBuffer;
 
 /**
- * Bridge exposing {@code VulkanCommandEncoder} primary command-buffer and stage-wait helpers to
- * swapchain surface blitting without allocating a second command buffer.
+ * Bridge exposing {@code VulkanCommandEncoder}'s open primary command buffer, off-heap blit
+ * scratch structs, and active-stage semaphore wait helper to swapchain blitting without allocating
+ * a second transient command buffer per frame.
  */
 public interface IjwfpsEncoderBlitAccess {
+    boolean ijwfps$canSingleCbBlit();
+
     VkCommandBuffer ijwfps$commandBuffer();
+
+    SurfaceBlitScratch ijwfps$blitScratch();
 
     void ijwfps$flushIfTopStageHasSignals();
 

@@ -1,7 +1,6 @@
 package com.ijwfps.mixin.render;
 
 import com.ijwfps.core.render.IjwfpsBufferResultAccess;
-import com.ijwfps.core.vulkan.FrontendEncoderAccess;
 import com.ijwfps.core.vulkan.PersistentMappingHolder;
 import com.ijwfps.core.vulkan.VulkanEncoderAccess;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -11,6 +10,7 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.frontend.FrontendCommandEncoder;
 import java.nio.ByteBuffer;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.Shadow;
 /**
  * Eliminates transient {@code MappedView}, {@code PersistentUnmapRunnable}, {@code GpuBufferSlice},
  * and {@code ByteBuffer} wrappers in {@link StagedVertexBuffer#uploadDrawsToBuffers}, and coalesces
- * adjacent vertex/index buffer copies behind one scoped post-transfer barrier.
+ * adjacent vertex/index buffer copies behind one Vulkan Sync2 barrier.
  */
 @Mixin(net.minecraft.client.renderer.StagedVertexBuffer.class)
 public abstract class StagedVertexBufferUploadMixin {
@@ -67,15 +67,18 @@ public abstract class StagedVertexBufferUploadMixin {
                     for (int s = 0, sn = slices.size(); s < sn; s++) {
                         ByteBufferBuilder.Result slice = slices.get(s);
                         if (slice instanceof IjwfpsBufferResultAccess access) {
-                            int len = access.ijwfps$size();
-                            MemoryUtil.memCopy(access.ijwfps$address(), dst, len);
-                            dst += len;
-                        } else {
-                            ByteBuffer bb = slice.byteBuffer();
-                            int len = bb.remaining();
-                            MemoryUtil.memCopy(MemoryUtil.memAddress(bb), dst, len);
-                            dst += len;
+                            long srcAddr = access.ijwfps$address();
+                            if (srcAddr != 0L) {
+                                int len = access.ijwfps$size();
+                                MemoryUtil.memCopy(srcAddr, dst, len);
+                                dst += len;
+                                continue;
+                            }
                         }
+                        ByteBuffer bb = slice.byteBuffer();
+                        int len = bb.remaining();
+                        MemoryUtil.memCopy(MemoryUtil.memAddress(bb), dst, len);
+                        dst += len;
                     }
                     if (indexGpuBuffer != null && draw.quadSorting != null) {
                         hasSortedDraws = true;
@@ -138,16 +141,11 @@ public abstract class StagedVertexBufferUploadMixin {
             @Nullable GpuBuffer indexGpuBuffer,
             int vertexBufferSize,
             int indexBufferSize) {
-        if (commandEncoder instanceof FrontendEncoderAccess frontend
-                && !frontend.ijwfps$isInRenderPass()
-                && frontend.ijwfps$backend() instanceof VulkanEncoderAccess vulkan) {
-            vulkan.ijwfps$copyToBufferNoBarrier(
-                    stagingBuffer, 0L, vertexGpuBuffer, 0L, vertexBufferSize);
-            if (indexGpuBuffer != null) {
-                vulkan.ijwfps$copyToBufferNoBarrier(
-                        stagingBuffer, vertexBufferSize, indexGpuBuffer, 0L, indexBufferSize);
-            }
-            vulkan.ijwfps$emitBufferBarrier();
+        if (commandEncoder instanceof FrontendCommandEncoder frontend
+                && !frontend.isInRenderPass()
+                && frontend.backend() instanceof VulkanEncoderAccess vulkan) {
+            vulkan.ijwfps$copyStagedBuffers(
+                    stagingBuffer, vertexGpuBuffer, indexGpuBuffer, vertexBufferSize, indexBufferSize);
             return;
         }
         commandEncoder.copyToBuffer(

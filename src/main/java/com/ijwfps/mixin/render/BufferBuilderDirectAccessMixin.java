@@ -4,6 +4,7 @@ import com.ijwfps.core.render.DirectBufferBuilderAccess;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,6 +25,10 @@ public abstract class BufferBuilderDirectAccessMixin implements DirectBufferBuil
     private VertexFormat format;
 
     @Shadow
+    @Final
+    private PrimitiveTopology primitiveTopology;
+
+    @Shadow
     private long vertexPointer;
 
     @Shadow
@@ -39,12 +44,19 @@ public abstract class BufferBuilderDirectAccessMixin implements DirectBufferBuil
     public long ijwfps$reserveRawDirect(int vertexCount, VertexFormat expectedFormat) {
         if (((Object) this).getClass() != BufferBuilder.class
                 || !this.building
+                || this.elementsToFill != 0
+                || this.primitiveTopology == PrimitiveTopology.LINES
                 || this.format != expectedFormat
-                || vertexCount <= 0) {
+                || vertexCount <= 0
+                || this.vertices > 16777215 - vertexCount) {
             return 0L;
         }
         int stride = expectedFormat.getVertexSize();
-        int bytes = vertexCount * stride;
+        long bytesLong = (long) vertexCount * (long) stride;
+        if (bytesLong > Integer.MAX_VALUE) {
+            return 0L;
+        }
+        int bytes = (int) bytesLong;
         long dst = this.buffer.reserve(bytes);
         this.vertices += vertexCount;
         this.vertexPointer = dst + bytes - stride;

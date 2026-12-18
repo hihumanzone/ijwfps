@@ -5,8 +5,6 @@ accessible class net/minecraft/client/renderer/LevelRenderer$ChunkDrawGroup
 accessible method net/minecraft/client/renderer/LevelRenderer$ChunkDrawGroup <init> (Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lcom/mojang/renderpearl/api/pipeline/IndexType;Ljava/util/List;)V
 accessible field net/minecraft/client/renderer/LevelRenderer$ChunkDrawGroup draws Ljava/util/List;
 accessible class net/minecraft/client/renderer/StagedVertexBuffer$Draw
-accessible field net/minecraft/client/renderer/StagedVertexBuffer$Draw format Lcom/mojang/blaze3d/vertex/VertexFormat;
-accessible field net/minecraft/client/renderer/StagedVertexBuffer$Draw primitiveTopology Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;
 accessible field net/minecraft/client/renderer/StagedVertexBuffer$Draw quadSorting Lcom/mojang/blaze3d/vertex/VertexSorting;
 accessible field net/minecraft/client/renderer/StagedVertexBuffer$Draw vertexBufferSlices Ljava/util/List;
 accessible field net/minecraft/client/renderer/StagedVertexBuffer$Draw vertexOffset I
@@ -14,56 +12,16 @@ accessible field net/minecraft/client/renderer/StagedVertexBuffer$Draw indexOffs
 accessible method net/minecraft/client/renderer/StagedVertexBuffer$Draw indexType ()Lcom/mojang/renderpearl/api/pipeline/IndexType;
 accessible method net/minecraft/client/renderer/StagedVertexBuffer$Draw freeVertexData ()V
 accessible class net/minecraft/client/renderer/StagedVertexBuffer$GpuBufferPool
-accessible class net/minecraft/client/renderer/StagedVertexBuffer$GpuBufferPool$PendingRecycle
 accessible class net/minecraft/client/renderer/feature/RenderTypeFeatureRenderer$Group
 accessible class net/minecraft/client/gui/font/glyphs/BakedSheetGlyph$EffectInstance
 accessible class net/minecraft/client/gui/font/glyphs/BakedSheetGlyph$GlyphInstance
-accessible field net/minecraft/world/level/Level isClientSide Z
-accessible field net/minecraft/world/entity/Entity level Lnet/minecraft/world/level/Level;
-accessible field net/minecraft/world/entity/Entity hasGlowingTag Z
-accessible field net/minecraft/world/entity/Entity DATA_SHARED_FLAGS_ID Lnet/minecraft/network/syncher/EntityDataAccessor;
 accessible method net/minecraft/nbt/CompoundTag <init> (Ljava/util/Map;)V
 accessible field net/minecraft/world/level/chunk/Strategy bitsPerAxis I
-accessible field net/minecraft/world/level/chunk/LevelChunkSection tickingBlockCount S
-accessible field net/minecraft/world/level/chunk/LevelChunkSection tickingFluidCount S
 accessible class net/minecraft/client/model/geom/ModelPart$Cube
 accessible field com/mojang/blaze3d/vertex/PoseStack$Pose trustedNormals Z
 accessible class net/minecraft/world/level/chunk/PalettedContainer$Data
-accessible class net/minecraft/world/entity/EntityFluidInteraction$Tracker
-accessible class net/minecraft/world/entity/EntityFluidInteraction$CurrentAccumulator
-accessible field net/minecraft/world/entity/EntityFluidInteraction$Tracker fluidType Lnet/minecraft/core/Holder;
-accessible field net/minecraft/world/entity/EntityFluidInteraction$Tracker wasInFluid Z
-accessible field net/minecraft/world/entity/EntityFluidInteraction$Tracker pos Lnet/minecraft/core/BlockPos;
-accessible field net/minecraft/world/entity/EntityFluidInteraction$Tracker height D
-accessible field net/minecraft/world/entity/EntityFluidInteraction$Tracker eyesInside Z
-accessible field net/minecraft/world/entity/EntityFluidInteraction$Tracker touchedWhileMoving Z
-accessible field net/minecraft/world/entity/EntityFluidInteraction$Tracker currentAccumulator Lnet/minecraft/world/entity/EntityFluidInteraction$CurrentAccumulator;
-accessible class net/minecraft/world/level/redstone/CollectingNeighborUpdater$NeighborUpdates
-accessible class net/minecraft/world/level/redstone/CollectingNeighborUpdater$ShapeUpdate
 accessible class com/mojang/renderpearl/backend/vulkan/Destroyable
 accessible class com/mojang/renderpearl/backend/vulkan/VulkanQueue$Submission$SubmitStage
 accessible method com/mojang/renderpearl/backend/vulkan/VulkanQueue$Submission$SubmitStage <init> ()V
 accessible class com/mojang/renderpearl/backend/vulkan/VulkanQueue$Submission$SemaphoreOp
 accessible method com/mojang/renderpearl/backend/vulkan/VulkanQueue$Submission$SemaphoreOp <init> (JJJ)V
-accessible class net/minecraft/world/level/levelgen/densityfunction/ScopedDensityBuffer
-accessible method net/minecraft/world/level/levelgen/densityfunction/ScopedDensityBuffer <init> (Lnet/minecraft/world/level/levelgen/densityfunction/DensityBufferArena;II)V
-accessible method net/minecraft/world/level/levelgen/densityfunction/ScopedDensityBuffer incrementAge ()I
-accessible method net/minecraft/world/level/levelgen/densityfunction/ScopedDensityBuffer restore (I)V
-accessible class com/mojang/blaze3d/framegraph/FrameGraphBuilder$VirtualResource
-accessible class com/mojang/blaze3d/framegraph/FrameGraphBuilder$ExternalResource
-accessible class com/mojang/blaze3d/framegraph/FrameGraphBuilder$InternalVirtualResource
-accessible class com/mojang/blaze3d/framegraph/FrameGraphBuilder$Pass
-accessible class com/mojang/blaze3d/framegraph/FrameGraphBuilder$Handle
-accessible field com/mojang/blaze3d/framegraph/FrameGraphBuilder$Pass id I
-accessible field com/mojang/blaze3d/framegraph/FrameGraphBuilder$Pass name Ljava/lang/String;
-accessible field com/mojang/blaze3d/framegraph/FrameGraphBuilder$Pass writesFrom Ljava/util/List;
-accessible field com/mojang/blaze3d/framegraph/FrameGraphBuilder$Pass requiredResourceIds Ljava/util/BitSet;
-accessible field com/mojang/blaze3d/framegraph/FrameGraphBuilder$Pass requiredPassIds Ljava/util/BitSet;
-accessible field com/mojang/blaze3d/framegraph/FrameGraphBuilder$Pass task Ljava/lang/Runnable;
-accessible field com/mojang/blaze3d/framegraph/FrameGraphBuilder$Pass resourcesToAcquire Ljava/util/List;
-accessible field com/mojang/blaze3d/framegraph/FrameGraphBuilder$Pass resourcesToRelease Ljava/util/BitSet;
-accessible field com/mojang/blaze3d/framegraph/FrameGraphBuilder$Pass disableCulling Z
-accessible field com/mojang/blaze3d/framegraph/FrameGraphBuilder$Handle createdBy Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder$Pass;
-accessible field com/mojang/blaze3d/framegraph/FrameGraphBuilder$Handle readBy Ljava/util/BitSet;
-accessible class net/minecraft/world/level/lighting/BlockLightSectionStorage$BlockDataLayerStorageMap
-accessible class net/minecraft/world/level/lighting/SkyLightSectionStorage$SkyDataLayerStorageMap

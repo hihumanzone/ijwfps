@@ -2,72 +2,67 @@ package com.ijwfps.core.noise;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
+import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
 
 /**
- * Vector-friendly, pre-tabulated fast path for {@code SmearedPerlinNoise#addToVolume}.
- * Eliminates repeated Y-column coordinate transforms, boxed {@code Gradient} lookups, and
- * virtual {@code permute}/{@code permuteToGrad} calls while matching vanilla IEEE-754 float math bit-for-bit.
+ * High-speed, bit-exact evaluation kernel for {@code SmearedPerlinNoise#addToVolume}.
+ * Matches {@link PerlinTables}: reads raw {@code byte[256]} permutations directly (avoiding
+ * per-octave {@code int[256]} L1 bloat), hoists both Y and Z tables, uses {@code float[16]}
+ * gradient LUTs, processes contiguous Y-floor spans without permutation reloads, and guards
+ * {@code DensityBuffer#asArrayUnsafe()}.
  */
 public final class SmearedPerlinFastPath {
     private static final double HALF_ROUND_OFF = Math.nextDown(1.6777216E7D);
     private static final double ROUND_OFF = 3.3554432E7D;
 
-    private static final int[] GRAD_X = {1, -1, 1, -1, 1, -1, 1, -1, 0, 0, 0, 0, 1, 0, -1, 0};
-    private static final int[] GRAD_Y = {1, 1, -1, -1, 0, 0, 0, 0, 1, -1, 1, -1, 1, -1, 1, -1};
-    private static final int[] GRAD_Z = {0, 0, 0, 0, 1, 1, -1, -1, 1, 1, -1, -1, 0, 1, 0, -1};
+    private static final float[] GRAD_X = {
+        1f, -1f,  1f, -1f,  1f, -1f,  1f, -1f,
+        0f,  0f,  0f,  0f,  1f,  0f, -1f,  0f
+    };
+    private static final float[] GRAD_Y = {
+        1f,  1f, -1f, -1f,  0f,  0f,  0f,  0f,
+        1f, -1f,  1f, -1f,  1f, -1f,  1f, -1f
+    };
+    private static final float[] GRAD_Z = {
+        0f,  0f,  0f,  0f,  1f,  1f, -1f, -1f,
+        1f,  1f, -1f, -1f,  0f,  1f,  0f, -1f
+    };
 
-    private static final ThreadLocal<YScratch> Y_SCRATCH = ThreadLocal.withInitial(YScratch::new);
+    private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
 
     private SmearedPerlinFastPath() {}
 
-    /**
-     * Unpacks signed {@code byte[256]} permutations into unsigned {@code int[256]} values.
-     */
-    public static int[] unpackPerms(byte[] rawPerms) {
-        int[] out = new int[256];
-        for (int i = 0; i < 256; i++) {
-            out[i] = rawPerms[i] & 255;
-        }
-        return out;
-    }
-
-    /**
-     * Executes bit-identical smeared Perlin volume accumulation over a contiguous {@code float[]} buffer.
-     */
     public static void addToVolume(
-            float[] buf,
-            int sizeX,
-            int sizeY,
-            int sizeZ,
-            int minX,
-            int minY,
-            int minZ,
-            int stepX,
-            int stepY,
-            int stepZ,
-            int[] perms,
+            byte[] perms,
             double offsetX,
             double offsetY,
             double offsetZ,
             double fudgeYScale,
+            DensityBuffer buffer,
+            DensityVolume volume,
             double xzScale,
             double yScale,
             float amplitude) {
+        final int sizeX = volume.sizeX();
+        final int sizeY = volume.sizeY();
+        final int sizeZ = volume.sizeZ();
         if (sizeX <= 0 || sizeY <= 0 || sizeZ <= 0) {
             return;
         }
 
-        YScratch ys = Y_SCRATCH.get();
-        ys.ensure(sizeY);
-        int[] yFloors = ys.yFloors;
-        float[] smoothYs = ys.smoothYs;
-        float[] fudgeDeltaYs = ys.fudgeDeltaYs;
+        final Scratch s = SCRATCH.get();
+        s.ensureY(sizeY);
+        s.ensureZ(sizeZ);
 
+        final int[] yFloors = s.yFloors;
+        final float[] smoothYs = s.smoothYs;
+        final float[] fudgeDeltaYs = s.fudgeDeltaYs;
         for (int iy = 0; iy < sizeY; iy++) {
-            double baseY = (minY + iy * stepY) * yScale;
+            double baseY = (double) volume.blockY(iy) * yScale;
             double wy = wrapCoord(baseY) + offsetY;
             int yFloor = Mth.floor(wy);
-            double ydFrac = wy - yFloor;
+            double ydFrac = wy - (double) yFloor;
             yFloors[iy] = yFloor;
             smoothYs[iy] = Mth.smoothstep((float) ydFrac);
             double sel = (baseY >= 0.0D && baseY < ydFrac) ? baseY : ydFrac;
@@ -75,22 +70,37 @@ public final class SmearedPerlinFastPath {
             fudgeDeltaYs[iy] = (float) (ydFrac - fudgeY);
         }
 
+        final int[] zFloors = s.zFloors;
+        final float[] zFracs = s.zFracs;
+        final float[] zSmooths = s.zSmooths;
+        for (int iz = 0; iz < sizeZ; iz++) {
+            double wz = wrapCoord((double) volume.blockZ(iz) * xzScale) + offsetZ;
+            int zFloor = Mth.floor(wz);
+            float dz = (float) (wz - (double) zFloor);
+            zFloors[iz] = zFloor;
+            zFracs[iz] = dz;
+            zSmooths[iz] = Mth.smoothstep(dz);
+        }
+
+        final float[] dst = buffer.asArrayUnsafe();
+        final int requiredSize = sizeX * sizeZ * sizeY;
+        final boolean directArray = dst != null && dst.length >= requiredSize;
         int outIdx = 0;
+
         for (int ix = 0; ix < sizeX; ix++) {
-            double wx = wrapCoord((minX + ix * stepX) * xzScale) + offsetX;
+            double wx = wrapCoord((double) volume.blockX(ix) * xzScale) + offsetX;
             int xFloor = Mth.floor(wx);
-            float dx = (float) (wx - xFloor);
+            float dx = (float) (wx - (double) xFloor);
             float dxMinus1 = dx - 1.0F;
-            int pX0 = perms[xFloor & 255];
-            int pX1 = perms[(xFloor + 1) & 255];
+            int pX0 = perms[xFloor & 255] & 255;
+            int pX1 = perms[(xFloor + 1) & 255] & 255;
             float sx = Mth.smoothstep(dx);
 
             for (int iz = 0; iz < sizeZ; iz++) {
-                double wz = wrapCoord((minZ + iz * stepZ) * xzScale) + offsetZ;
-                int zFloor = Mth.floor(wz);
-                float dz = (float) (wz - zFloor);
+                int zFloor = zFloors[iz];
+                float dz = zFracs[iz];
                 float dzMinus1 = dz - 1.0F;
-                float sz = Mth.smoothstep(dz);
+                float sz = zSmooths[iz];
 
                 int prevYFloor = Integer.MIN_VALUE;
                 float xz000 = 0.0F, xz100 = 0.0F, xz010 = 0.0F, xz110 = 0.0F;
@@ -98,14 +108,15 @@ public final class SmearedPerlinFastPath {
                 float gy000 = 0.0F, gy100 = 0.0F, gy010 = 0.0F, gy110 = 0.0F;
                 float gy001 = 0.0F, gy101 = 0.0F, gy011 = 0.0F, gy111 = 0.0F;
 
-                for (int iy = 0; iy < sizeY; iy++) {
+                int iy = 0;
+                while (iy < sizeY) {
                     int yFloor = yFloors[iy];
                     if (yFloor != prevYFloor) {
                         prevYFloor = yFloor;
-                        int p00 = perms[(pX0 + yFloor) & 255];
-                        int p01 = perms[(pX0 + yFloor + 1) & 255];
-                        int p10 = perms[(pX1 + yFloor) & 255];
-                        int p11 = perms[(pX1 + yFloor + 1) & 255];
+                        int p00 = perms[(pX0 + yFloor) & 255] & 255;
+                        int p01 = perms[(pX0 + yFloor + 1) & 255] & 255;
+                        int p10 = perms[(pX1 + yFloor) & 255] & 255;
+                        int p11 = perms[(pX1 + yFloor + 1) & 255] & 255;
 
                         int g000 = perms[(p00 + zFloor) & 255] & 15;
                         int g100 = perms[(p10 + zFloor) & 255] & 15;
@@ -116,40 +127,64 @@ public final class SmearedPerlinFastPath {
                         int g011 = perms[(p01 + zFloor + 1) & 255] & 15;
                         int g111 = perms[(p11 + zFloor + 1) & 255] & 15;
 
-                        xz000 = (float) GRAD_X[g000] * dx + (float) GRAD_Z[g000] * dz;
-                        gy000 = (float) GRAD_Y[g000];
-                        xz100 = (float) GRAD_X[g100] * dxMinus1 + (float) GRAD_Z[g100] * dz;
-                        gy100 = (float) GRAD_Y[g100];
-                        xz010 = (float) GRAD_X[g010] * dx + (float) GRAD_Z[g010] * dz;
-                        gy010 = (float) GRAD_Y[g010];
-                        xz110 = (float) GRAD_X[g110] * dxMinus1 + (float) GRAD_Z[g110] * dz;
-                        gy110 = (float) GRAD_Y[g110];
+                        xz000 = GRAD_X[g000] * dx + GRAD_Z[g000] * dz;
+                        gy000 = GRAD_Y[g000];
+                        xz100 = GRAD_X[g100] * dxMinus1 + GRAD_Z[g100] * dz;
+                        gy100 = GRAD_Y[g100];
+                        xz010 = GRAD_X[g010] * dx + GRAD_Z[g010] * dz;
+                        gy010 = GRAD_Y[g010];
+                        xz110 = GRAD_X[g110] * dxMinus1 + GRAD_Z[g110] * dz;
+                        gy110 = GRAD_Y[g110];
 
-                        xz001 = (float) GRAD_X[g001] * dx + (float) GRAD_Z[g001] * dzMinus1;
-                        gy001 = (float) GRAD_Y[g001];
-                        xz101 = (float) GRAD_X[g101] * dxMinus1 + (float) GRAD_Z[g101] * dzMinus1;
-                        gy101 = (float) GRAD_Y[g101];
-                        xz011 = (float) GRAD_X[g011] * dx + (float) GRAD_Z[g011] * dzMinus1;
-                        gy011 = (float) GRAD_Y[g011];
-                        xz111 = (float) GRAD_X[g111] * dxMinus1 + (float) GRAD_Z[g111] * dzMinus1;
-                        gy111 = (float) GRAD_Y[g111];
+                        xz001 = GRAD_X[g001] * dx + GRAD_Z[g001] * dzMinus1;
+                        gy001 = GRAD_Y[g001];
+                        xz101 = GRAD_X[g101] * dxMinus1 + GRAD_Z[g101] * dzMinus1;
+                        gy101 = GRAD_Y[g101];
+                        xz011 = GRAD_X[g011] * dx + GRAD_Z[g011] * dzMinus1;
+                        gy011 = GRAD_Y[g011];
+                        xz111 = GRAD_X[g111] * dxMinus1 + GRAD_Z[g111] * dzMinus1;
+                        gy111 = GRAD_Y[g111];
                     }
 
-                    float fy = fudgeDeltaYs[iy];
-                    float fyMinus1 = fy - 1.0F;
-                    float noise = Mth.lerp3(
-                            sx,
-                            smoothYs[iy],
-                            sz,
-                            xz000 + gy000 * fy,
-                            xz100 + gy100 * fy,
-                            xz010 + gy010 * fyMinus1,
-                            xz110 + gy110 * fyMinus1,
-                            xz001 + gy001 * fy,
-                            xz101 + gy101 * fy,
-                            xz011 + gy011 * fyMinus1,
-                            xz111 + gy111 * fyMinus1);
-                    buf[outIdx++] += amplitude * noise;
+                    if (directArray) {
+                        do {
+                            float fy = fudgeDeltaYs[iy];
+                            float fyMinus1 = fy - 1.0F;
+                            float noise = Mth.lerp3(
+                                    sx,
+                                    smoothYs[iy],
+                                    sz,
+                                    xz000 + gy000 * fy,
+                                    xz100 + gy100 * fy,
+                                    xz010 + gy010 * fyMinus1,
+                                    xz110 + gy110 * fyMinus1,
+                                    xz001 + gy001 * fy,
+                                    xz101 + gy101 * fy,
+                                    xz011 + gy011 * fyMinus1,
+                                    xz111 + gy111 * fyMinus1);
+                            dst[outIdx++] += amplitude * noise;
+                            iy++;
+                        } while (iy < sizeY && yFloors[iy] == prevYFloor);
+                    } else {
+                        do {
+                            float fy = fudgeDeltaYs[iy];
+                            float fyMinus1 = fy - 1.0F;
+                            float noise = Mth.lerp3(
+                                    sx,
+                                    smoothYs[iy],
+                                    sz,
+                                    xz000 + gy000 * fy,
+                                    xz100 + gy100 * fy,
+                                    xz010 + gy010 * fyMinus1,
+                                    xz110 + gy110 * fyMinus1,
+                                    xz001 + gy001 * fy,
+                                    xz101 + gy101 * fy,
+                                    xz011 + gy011 * fyMinus1,
+                                    xz111 + gy111 * fyMinus1);
+                            buffer.addTo(outIdx++, amplitude * noise);
+                            iy++;
+                        } while (iy < sizeY && yFloors[iy] == prevYFloor);
+                    }
                 }
             }
         }
@@ -165,16 +200,27 @@ public final class SmearedPerlinFastPath {
         return v - Math.floor(v / ROUND_OFF + 0.5D) * ROUND_OFF;
     }
 
-    private static final class YScratch {
-        int[] yFloors = new int[0];
-        float[] smoothYs = new float[0];
-        float[] fudgeDeltaYs = new float[0];
+    private static final class Scratch {
+        int[] yFloors = new int[128];
+        float[] smoothYs = new float[128];
+        float[] fudgeDeltaYs = new float[128];
+        int[] zFloors = new int[32];
+        float[] zFracs = new float[32];
+        float[] zSmooths = new float[32];
 
-        void ensure(int len) {
+        void ensureY(int len) {
             if (this.yFloors.length < len) {
                 this.yFloors = new int[len];
                 this.smoothYs = new float[len];
                 this.fudgeDeltaYs = new float[len];
+            }
+        }
+
+        void ensureZ(int len) {
+            if (this.zFloors.length < len) {
+                this.zFloors = new int[len];
+                this.zFracs = new float[len];
+                this.zSmooths = new float[len];
             }
         }
     }

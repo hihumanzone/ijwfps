@@ -1,7 +1,6 @@
 package com.ijwfps.mixin.vulkan;
 
 import com.ijwfps.core.vulkan.IjwfpsEncoderBlitAccess;
-import com.ijwfps.core.vulkan.SurfaceBlitScratch;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.api.CommandEncoderBackend;
 import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
@@ -12,12 +11,15 @@ import org.lwjgl.vulkan.KHRSynchronization2;
 import org.lwjgl.vulkan.VkCommandBuffer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Unifies swapchain blitting onto the encoder's primary {@code VkCommandBuffer} with reused
- * off-heap synchronization structs and exact {@code BLIT_BIT} semaphore wait/signal ({@code V3-A3}).
+ * encoder-owned synchronization structs and exact {@code BLIT_BIT} semaphore wait/signal, falling
+ * back safely to vanilla if the blit bridge is unavailable.
  */
 @Mixin(VulkanGpuSurface.class)
 public abstract class VulkanGpuSurfaceBlitMixin {
@@ -47,13 +49,14 @@ public abstract class VulkanGpuSurfaceBlitMixin {
     @Shadow
     private boolean swapchainOutOfDate;
 
-    /**
-     * @author IJWFPS
-     * @reason Record swapchain layout transitions and blit onto the primary command buffer without
-     *     three MemoryStack scopes or a second transient VkCommandBuffer ({@code V3-A3}).
-     */
-    @Overwrite
-    public void blitFromTexture(CommandEncoderBackend commandEncoder, GpuTextureView textureView) {
+    @Inject(method = "blitFromTexture", at = @At("HEAD"), cancellable = true)
+    private void ijwfps$singleCbBlitFromTexture(
+            CommandEncoderBackend commandEncoder, GpuTextureView textureView, CallbackInfo ci) {
+        if (!(commandEncoder instanceof VulkanCommandEncoder vulkanEncoder)
+                || !(commandEncoder instanceof IjwfpsEncoderBlitAccess blitAccess)
+                || !blitAccess.ijwfps$canSingleCbBlit()) {
+            return;
+        }
         if (this.swapchainOutOfDate) {
             throw new IllegalStateException("Attempt to use out of date swapchain");
         }
@@ -61,8 +64,6 @@ public abstract class VulkanGpuSurfaceBlitMixin {
             throw new AssertionError("No swapchain image acquired");
         }
 
-        VulkanCommandEncoder vulkanEncoder = (VulkanCommandEncoder) commandEncoder;
-        IjwfpsEncoderBlitAccess blitAccess = (IjwfpsEncoderBlitAccess) vulkanEncoder;
         blitAccess.ijwfps$flushIfTopStageHasSignals();
 
         VkCommandBuffer cmd = blitAccess.ijwfps$commandBuffer();
@@ -71,7 +72,7 @@ public abstract class VulkanGpuSurfaceBlitMixin {
         long srcImage = ((VulkanGpuTexture) textureView.texture()).vkImage();
         long swapchainImage = this.swapchainImages.getLong(this.currentImageIndex);
 
-        SurfaceBlitScratch.get().blitVulkan(
+        blitAccess.ijwfps$blitScratch().blitVulkan(
                 cmd, srcImage, swapchainImage, copyWidth, copyHeight, textureView.baseMipLevel());
 
         blitAccess.ijwfps$waitSemaphoreOnCurrentStage(
@@ -82,5 +83,6 @@ public abstract class VulkanGpuSurfaceBlitMixin {
                 this.presentSemaphores[this.currentImageIndex],
                 0L,
                 KHRSynchronization2.VK_PIPELINE_STAGE_2_BLIT_BIT_KHR);
+        ci.cancel();
     }
 }

@@ -134,7 +134,11 @@ public abstract class SodiumModelPartCompileFastMixin {
         boolean allValid = true;
         for (int i = 0; i < arr.length; i++) {
             ModelPart.Cube cube = arr[i];
-            ModelCuboid cuboid = ((IjwfpsSodiumCubeAccess) (Object) cube).ijwfps$getSodiumCuboid();
+            if (!(cube instanceof IjwfpsSodiumCubeAccess cubeAccess)) {
+                allValid = false;
+                break;
+            }
+            ModelCuboid cuboid = cubeAccess.ijwfps$getSodiumCuboid();
             if (cuboid == null) {
                 allValid = false;
                 break;

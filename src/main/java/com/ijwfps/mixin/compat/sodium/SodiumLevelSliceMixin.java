@@ -2,8 +2,6 @@ package com.ijwfps.mixin.compat.sodium;
 
 import com.ijwfps.core.chunk.IjwfpsPalettedContainerAccess;
 import com.ijwfps.core.chunk.IjwfpsUniformContainer;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.Arrays;
 import net.caffeinemc.mods.sodium.client.world.LevelSlice;
 import net.caffeinemc.mods.sodium.client.world.cloned.ChunkRenderContext;
@@ -19,12 +17,14 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Eliminates redundant 4,096-element {@code Arrays.fill(EMPTY_BLOCK_STATE)} and single-value
  * unpacks in Sodium's {@link LevelSlice} when neighboring sections are empty or uniform, and
- * uses sequential X-row sub-box unpacking for non-uniform neighbor borders.
+ * uses sequential X-row sub-box unpacking for non-uniform neighbor borders without varargs
+ * {@code Operation} allocation.
  */
 @Mixin(value = LevelSlice.class, remap = false)
 public abstract class SodiumLevelSliceMixin {
@@ -49,6 +49,9 @@ public abstract class SodiumLevelSliceMixin {
     private int originBlockZ;
 
     @Shadow
+    private void unpackBlockData(BlockState[] blockArray, ChunkRenderContext context, ClonedChunkSection section) {}
+
+    @Shadow
     public static int getLocalSectionIndex(int sectionX, int sectionY, int sectionZ) {
         throw new AssertionError();
     }
@@ -61,7 +64,7 @@ public abstract class SodiumLevelSliceMixin {
     @Unique
     private final BlockState[] ijwfps$uniformStates = new BlockState[27];
 
-    @WrapOperation(
+    @Redirect(
             method = "copySectionData",
             at = @At(
                     value = "INVOKE",
@@ -69,11 +72,7 @@ public abstract class SodiumLevelSliceMixin {
                             "Lnet/caffeinemc/mods/sodium/client/world/LevelSlice;unpackBlockData([Lnet/minecraft/world/level/block/state/BlockState;Lnet/caffeinemc/mods/sodium/client/world/cloned/ChunkRenderContext;Lnet/caffeinemc/mods/sodium/client/world/cloned/ClonedChunkSection;)V"))
     @SuppressWarnings("unchecked")
     private void ijwfps$skipUniformOrFastSubBox(
-            LevelSlice instance,
-            BlockState[] blockArray,
-            ChunkRenderContext context,
-            ClonedChunkSection section,
-            Operation<Void> original) {
+            LevelSlice instance, BlockState[] blockArray, ChunkRenderContext context, ClonedChunkSection section) {
         SectionPos origin = context.getOrigin();
         SectionPos secPos = section.getPosition();
         int secIdx = getLocalSectionIndex(
@@ -81,7 +80,7 @@ public abstract class SodiumLevelSliceMixin {
                 secPos.getY() - origin.getY() + 1,
                 secPos.getZ() - origin.getZ() + 1);
         if (secIdx < 0 || secIdx >= 27 || this.blockArrays[secIdx] != blockArray) {
-            original.call(instance, blockArray, context, section);
+            this.unpackBlockData(blockArray, context, section);
             return;
         }
 
@@ -118,7 +117,7 @@ public abstract class SodiumLevelSliceMixin {
             return;
         }
 
-        original.call(instance, blockArray, context, section);
+        this.unpackBlockData(blockArray, context, section);
     }
 
     @Inject(method = "reset", at = @At("RETURN"))

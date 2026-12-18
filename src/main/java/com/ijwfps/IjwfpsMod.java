@@ -9,13 +9,11 @@ public final class IjwfpsMod implements ModInitializer {
     @Override
     public void onInitialize() {
         IjwfpsConfig.LOGGER.info(
-                "IJWFPS initialized (Iris={}, Sodium={}, ImmediatelyFast={}, Lithium={}, MoreCulling={}, Ixeris={})",
-                IjwfpsConfig.IRIS_LOADED,
+                "IJWFPS initialized (Sodium={}, Iris={}, Lithium={}, MoreCulling={})",
                 IjwfpsConfig.SODIUM_LOADED,
-                IjwfpsConfig.IMMEDIATELY_FAST_LOADED,
+                IjwfpsConfig.IRIS_LOADED,
                 IjwfpsConfig.LITHIUM_LOADED,
-                IjwfpsConfig.MORE_CULLING_LOADED,
-                IjwfpsConfig.IXERIS_LOADED
+                IjwfpsConfig.MORE_CULLING_LOADED
         );
     }
 }

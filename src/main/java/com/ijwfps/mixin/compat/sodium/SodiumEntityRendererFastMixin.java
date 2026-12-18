@@ -57,25 +57,26 @@ public abstract class SodiumEntityRendererFastMixin {
             int light,
             int overlay,
             int color) {
-        int faceVertexCount = 0;
-        for (int f = 0; f < 6; f++) {
-            if (cuboid.shouldDrawFace(f)) {
-                faceVertexCount += 4;
-            }
-        }
-        if (faceVertexCount == 0) {
-            return;
-        }
-
-        prepareVertices(matrices, cuboid, color);
-        prepareNormalsIfChanged(matrices);
-
         if (writer instanceof DirectBufferBuilderAccess direct) {
+            int faceVertexCount = 0;
+            for (int f = 0; f < 6; f++) {
+                if (cuboid.shouldDrawFace(f)) {
+                    faceVertexCount += 4;
+                }
+            }
+            if (faceVertexCount == 0) {
+                return;
+            }
+            prepareVertices(matrices, cuboid, color);
+            prepareNormalsIfChanged(matrices);
             long directPtr = direct.ijwfps$reserveRawDirect(faceVertexCount, EntityVertex.FORMAT);
             if (directPtr != 0L) {
                 emitQuads(directPtr, cuboid, overlay, light);
                 return;
             }
+        } else {
+            prepareVertices(matrices, cuboid, color);
+            prepareNormalsIfChanged(matrices);
         }
 
         MemoryStack stack = RenderThreadStack.acquireStack();

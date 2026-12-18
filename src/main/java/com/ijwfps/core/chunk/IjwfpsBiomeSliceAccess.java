@@ -14,4 +14,6 @@ public interface IjwfpsBiomeSliceAccess {
     boolean ijwfps$isUniformPlaneY(int sectionY);
 
     int ijwfps$blockY();
+
+    void ijwfps$setBlendRadius(int blendRadius);
 }

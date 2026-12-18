@@ -146,7 +146,7 @@ public abstract class OreFeatureFastMixin extends AbstractOreFeature {
         List<BlockReplacement> targets = this.targetStates;
         int targetCount = targets.size();
         boolean checkAir = this.discardChanceOnAirExposure > 0.0F;
-        Function<BlockPos, BlockState> getBlockState = checkAir ? scratch::getBlockState : null;
+        Function<BlockPos, BlockState> getBlockState = checkAir ? scratch.getBlockStateFunction() : null;
         scratch.beginSections(level);
         try {
             int activeSectionX = Integer.MIN_VALUE;

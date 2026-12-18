@@ -69,24 +69,26 @@ public abstract class SodiumQuadParticleRenderFastMixin {
             return;
         }
 
-        // Compute rotated X and Y unit basis vectors scaled by particle size
+        // Compute rotated X and Y basis vectors scaled by particle size (exact JOML norm-invariant form)
         float xx = xRot * xRot;
         float yy = yRot * yRot;
         float zz = zRot * zRot;
+        float ww = wRot * wRot;
         float xy = xRot * yRot;
         float xz = xRot * zRot;
         float yz = yRot * zRot;
         float wx = wRot * xRot;
         float wy = wRot * yRot;
         float wz = wRot * zRot;
+        float s = scale / (xx + yy + zz + ww);
 
-        float ax = (1.0F - 2.0F * (yy + zz)) * scale;
-        float ay = 2.0F * (xy + wz) * scale;
-        float az = 2.0F * (xz - wy) * scale;
+        float ax = (ww + xx - yy - zz) * s;
+        float ay = 2.0F * (xy + wz) * s;
+        float az = 2.0F * (xz - wy) * s;
 
-        float bx = 2.0F * (xy - wz) * scale;
-        float by = (1.0F - 2.0F * (xx + zz)) * scale;
-        float bz = 2.0F * (yz + wx) * scale;
+        float bx = 2.0F * (xy - wz) * s;
+        float by = (ww - xx + yy - zz) * s;
+        float bz = 2.0F * (yz + wx) * s;
 
         int abgr = ColorARGB.toABGR(color);
 

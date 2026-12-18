@@ -52,21 +52,27 @@ public final class FramebufferInvalidationBus {
             cache.clearDeferred();
             return head;
         }
-        long[] snapshot = new long[(int) delta];
+        long[] snapshot;
+        int count;
         synchronized (this) {
             long latest = this.sequence;
-            if (latest - seenSeq > RING_CAPACITY) {
+            long currentDelta = latest - seenSeq;
+            if (currentDelta == 0L) {
+                return seenSeq;
+            }
+            if (currentDelta < 0L || currentDelta > RING_CAPACITY) {
                 cache.clearDeferred();
                 return latest;
             }
             head = latest;
-            int count = (int) (latest - seenSeq);
+            count = (int) currentDelta;
+            snapshot = new long[count];
             for (int i = 0; i < count; i++) {
                 snapshot[i] = this.views[(int) ((seenSeq + 1L + i) & RING_MASK)];
             }
         }
-        for (long view : snapshot) {
-            cache.invalidateView(view);
+        for (int i = 0; i < count; i++) {
+            cache.invalidateView(snapshot[i]);
         }
         return head;
     }

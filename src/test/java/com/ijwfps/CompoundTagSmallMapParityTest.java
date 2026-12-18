@@ -3,12 +3,15 @@ package com.ijwfps;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ijwfps.core.nbt.IjwfpsSmallTagMap;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.StringTag;
@@ -68,6 +71,47 @@ final class CompoundTagSmallMapParityTest {
         cleared.clear();
         assertTrue(cleared.isEmpty());
         assertFalse(cleared.containsKey("a"));
+    }
+
+    @Test
+    void promotedMapShrunkBelowThresholdShallowCopiesWithoutNpeAndViewsTrackPromotion() {
+        IjwfpsSmallTagMap map = new IjwfpsSmallTagMap();
+        Set<String> keysBefore = map.keySet();
+        Collection<Tag> valuesBefore = map.values();
+        Set<Map.Entry<String, Tag>> entriesBefore = map.entrySet();
+
+        for (int i = 0; i < 8; i++) {
+            map.put("k" + i, IntTag.valueOf(i));
+        }
+        // Views acquired before promotion must delegate to promoted backing map
+        assertEquals(8, keysBefore.size());
+        assertEquals(8, valuesBefore.size());
+        assertEquals(8, entriesBefore.size());
+        assertTrue(keysBefore.contains("k7"));
+
+        // Shrink promoted map down to 2 entries and verify shallowCopy succeeds cleanly
+        for (int i = 2; i < 8; i++) {
+            map.remove("k" + i);
+        }
+        assertEquals(2, map.size());
+        Map<String, Tag> copy = IjwfpsSmallTagMap.shallowCopy(map);
+        assertEquals(2, copy.size());
+        assertEquals(IntTag.valueOf(0), copy.get("k0"));
+        assertEquals(IntTag.valueOf(1), copy.get("k1"));
+    }
+
+    @Test
+    void rejectsNullsInPutAllAndHandlesNonStringMapEqualsSafely() {
+        IjwfpsSmallTagMap map = new IjwfpsSmallTagMap();
+        map.put("a", IntTag.valueOf(1));
+
+        HashMap<String, Tag> withNullVal = new HashMap<>();
+        withNullVal.put("b", null);
+        assertThrows(NullPointerException.class, () -> map.putAll(withNullVal));
+
+        HashMap<Object, Object> foreign = new HashMap<>();
+        foreign.put(123, "not-a-tag");
+        assertFalse(map.equals(foreign));
     }
 
     @Test

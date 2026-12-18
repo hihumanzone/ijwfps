@@ -13,9 +13,9 @@ import org.lwjgl.vulkan.VkViewport;
 import org.lwjgl.vulkan.VkWriteDescriptorSet;
 
 /**
- * Reusable native off-heap scratch structs owned per {@code VulkanCommandEncoder}
- * to avoid per-draw {@code MemoryStack.stackPush()}, {@code calloc()}, and {@code slice()} allocations
- * on hot Vulkan command recording paths.
+ * Reusable native off-heap scratch structs owned per {@code VulkanCommandEncoder} and freed after
+ * {@code VulkanQueue.waitIdle()} on encoder destruction, eliminating per-draw
+ * {@code MemoryStack.stackPush()} and {@code calloc()} calls on hot Vulkan command recording paths.
  */
 public final class DescriptorScratch {
     private static final int INITIAL_UNIFORM_CAPACITY = 16;

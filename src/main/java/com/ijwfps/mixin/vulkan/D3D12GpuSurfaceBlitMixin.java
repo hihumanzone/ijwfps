@@ -1,7 +1,6 @@
 package com.ijwfps.mixin.vulkan;
 
 import com.ijwfps.core.vulkan.IjwfpsEncoderBlitAccess;
-import com.ijwfps.core.vulkan.SurfaceBlitScratch;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.api.CommandEncoderBackend;
 import com.mojang.renderpearl.backend.vulkan.D3D12GpuSurface;
@@ -18,15 +17,18 @@ import com.mojang.renderpearl.util.dx.dxgi.DXGISwapchain3;
 import it.unimi.dsi.fastutil.longs.LongList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.vulkan.KHRSynchronization2;
 import org.lwjgl.vulkan.VkCommandBuffer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Applies single-command-buffer blit and off-heap scratch struct reuse to the Windows DXGI
- * interop swapchain path ({@code V3-A3}).
+ * Applies single-command-buffer blit and encoder-owned scratch struct reuse to the Windows DXGI
+ * interop swapchain path, falling back safely to vanilla if the blit bridge is unavailable.
  */
 @Mixin(D3D12GpuSurface.class)
 public abstract class D3D12GpuSurfaceBlitMixin {
@@ -80,12 +82,13 @@ public abstract class D3D12GpuSurfaceBlitMixin {
     @Shadow
     private @Nullable D3D12GraphicsCommandList commandList;
 
-    /**
-     * @author IJWFPS
-     * @reason Record D3D12 interop blit directly onto the primary command buffer with reused off-heap structs ({@code V3-A3}).
-     */
-    @Overwrite
-    public void blitFromTexture(CommandEncoderBackend commandEncoder, GpuTextureView textureView) {
+    @Inject(method = "blitFromTexture", at = @At("HEAD"), cancellable = true)
+    private void ijwfps$singleCbBlitFromTexture(
+            CommandEncoderBackend commandEncoder, GpuTextureView textureView, CallbackInfo ci) {
+        if (!(commandEncoder instanceof VulkanCommandEncoder vulkanEncoder)
+                || !(commandEncoder instanceof IjwfpsEncoderBlitAccess blitAccess)) {
+            return;
+        }
         if (this.swapchain == null) {
             throw new IllegalStateException();
         }
@@ -95,13 +98,12 @@ public abstract class D3D12GpuSurfaceBlitMixin {
         long vkBlitTarget = this.vkImportedImages.getLong(currentImageIndex % targetCount);
         D3D12Resource d3dBlitTarget = this.d3dBlitTargets.get(currentImageIndex % targetCount);
 
-        VulkanCommandEncoder vulkanEncoder = (VulkanCommandEncoder) commandEncoder;
-        VkCommandBuffer cmd = ((IjwfpsEncoderBlitAccess) vulkanEncoder).ijwfps$commandBuffer();
+        VkCommandBuffer cmd = blitAccess.ijwfps$commandBuffer();
         int copyWidth = Math.min(this.swapchainWidth, textureView.getWidth(0));
         int copyHeight = Math.min(this.swapchainHeight, textureView.getHeight(0));
         long srcImage = ((VulkanGpuTexture) textureView.texture()).vkImage();
 
-        SurfaceBlitScratch.get().blitD3d12(
+        blitAccess.ijwfps$blitScratch().blitD3d12(
                 cmd,
                 srcImage,
                 vkBlitTarget,
@@ -110,7 +112,10 @@ public abstract class D3D12GpuSurfaceBlitMixin {
                 textureView.baseMipLevel(),
                 this.vulkanDevice.graphicsQueue().queueFamilyIndex());
 
-        vulkanEncoder.signalSemaphore(this.vkImportedSemaphore, ++this.fenceValue, 4096L);
+        vulkanEncoder.signalSemaphore(
+                this.vkImportedSemaphore,
+                ++this.fenceValue,
+                KHRSynchronization2.VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR);
         DXUtils.crashIfFailure(this.commandQueue.wait(this.fence, this.fenceValue));
         if (this.blitModeActive) {
             D3D12CommandAllocator allocator = this.allocators.get(currentImageIndex);
@@ -121,5 +126,6 @@ public abstract class D3D12GpuSurfaceBlitMixin {
             this.commandList.end();
             this.commandQueue.executeCommandList(this.commandList);
         }
+        ci.cancel();
     }
 }

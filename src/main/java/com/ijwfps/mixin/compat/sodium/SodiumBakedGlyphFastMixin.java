@@ -1,7 +1,6 @@
 package com.ijwfps.mixin.compat.sodium;
 
 import com.ijwfps.core.render.DirectBufferBuilderAccess;
-import com.ijwfps.core.render.IjwfpsFastGlyphRenderBridge;
 import com.ijwfps.core.render.RenderThreadStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.caffeinemc.mods.sodium.api.math.MatrixHelper;
@@ -29,7 +28,7 @@ import org.spongepowered.asm.mixin.Unique;
  * buffer memory once across all 1-4 shadow/bold quads per glyph.
  */
 @Mixin(value = BakedSheetGlyph.class, priority = 1100)
-public abstract class SodiumBakedGlyphFastMixin implements IjwfpsFastGlyphRenderBridge {
+public abstract class SodiumBakedGlyphFastMixin {
     private static final int GLYPH_QUAD_BYTES = 112;
 
     @Shadow
@@ -100,8 +99,8 @@ public abstract class SodiumBakedGlyphFastMixin implements IjwfpsFastGlyphRender
                 flat);
     }
 
-    @Override
-    public void ijwfps$renderCharUnpacked(
+    @Unique
+    private void ijwfps$renderCharUnpacked(
             float x,
             float y,
             int color,

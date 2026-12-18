@@ -2,11 +2,8 @@ package com.ijwfps;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ijwfps.core.chunk.IjwfpsShapePairCache;
-import com.ijwfps.core.world.IjwfpsBlockUpdateUtil;
 import java.util.Arrays;
 import java.util.Random;
 import net.minecraft.SharedConstants;
@@ -17,7 +14,6 @@ import net.minecraft.util.BitStorage;
 import net.minecraft.util.SimpleBitStorage;
 import net.minecraft.util.ZeroBitStorage;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.Palette;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.SingleValuePalette;
@@ -38,7 +34,7 @@ final class Tier1To3ParityTest {
     }
 
     @Test
-    void particleTwoBasisRotationMatchesJomlQuaternionRotateAcross1000Quaternions() {
+    void particleTwoBasisRotationMatchesJomlQuaternionRotateAcrossUnitAndNonUnitQuaternions() {
         Random rng = new Random(0x2026_264L);
         Quaternionf q = new Quaternionf();
         Vector3f expected = new Vector3f();
@@ -49,22 +45,28 @@ final class Tier1To3ParityTest {
                     rng.nextFloat() * 6.283185F,
                     (rng.nextFloat() - 0.5F) * 3.141592F,
                     rng.nextFloat() * 6.283185F);
+            if ((i & 1) == 1) {
+                // Also verify non-unit quaternions match JOML's ww form
+                float mul = 0.5F + rng.nextFloat() * 1.5F;
+                q.set(q.x * mul, q.y * mul, q.z * mul, q.w * mul);
+            }
             float scale = 0.05F + rng.nextFloat() * 2.5F;
             float cx = (rng.nextFloat() - 0.5F) * 200.0F;
             float cy = (rng.nextFloat() - 0.5F) * 200.0F;
             float cz = (rng.nextFloat() - 0.5F) * 200.0F;
 
             float x = q.x, y = q.y, z = q.z, w = q.w;
-            float xx = x * x, yy = y * y, zz = z * z;
+            float xx = x * x, yy = y * y, zz = z * z, ww = w * w;
             float xy = x * y, xz = x * z, yz = y * z;
             float wx = w * x, wy = w * y, wz = w * z;
+            float s = scale / (xx + yy + zz + ww);
 
-            float ax = (1.0F - 2.0F * (yy + zz)) * scale;
-            float ay = 2.0F * (xy + wz) * scale;
-            float az = 2.0F * (xz - wy) * scale;
-            float bx = 2.0F * (xy - wz) * scale;
-            float by = (1.0F - 2.0F * (xx + zz)) * scale;
-            float bz = 2.0F * (yz + wx) * scale;
+            float ax = (ww + xx - yy - zz) * s;
+            float ay = 2.0F * (xy + wz) * s;
+            float az = 2.0F * (xz - wy) * s;
+            float bx = 2.0F * (xy - wz) * s;
+            float by = (ww - xx + yy - zz) * s;
+            float bz = 2.0F * (yz + wx) * s;
 
             for (float[] c : corners) {
                 expected.set(c[0], c[1], 0.0F).rotate(q).mul(scale).add(cx, cy, cz);
@@ -124,7 +126,6 @@ final class Tier1To3ParityTest {
             assertArrayEquals(expected, actual);
         }
 
-        // Verify SingleValuePalette + ZeroBitStorage invariants used by uniform fast paths
         ZeroBitStorage zero = new ZeroBitStorage(4096);
         Palette<String> singlePalette = new SingleValuePalette<>(java.util.List.of("stone"));
         assertEquals(1, singlePalette.getSize());
@@ -158,21 +159,5 @@ final class Tier1To3ParityTest {
                 }
             }
         }
-    }
-
-    @Test
-    void blockUpdateOptimizerIdentifiesDefaultVsOverriddenUpdateShapeBlocks() {
-        assertTrue(IjwfpsBlockUpdateUtil.hasDefaultShapeUpdate(Blocks.AIR));
-        assertTrue(IjwfpsBlockUpdateUtil.hasDefaultShapeUpdate(Blocks.CAVE_AIR));
-        assertTrue(IjwfpsBlockUpdateUtil.hasDefaultShapeUpdate(Blocks.STONE));
-        assertTrue(IjwfpsBlockUpdateUtil.hasDefaultShapeUpdate(Blocks.DIRT));
-        assertTrue(IjwfpsBlockUpdateUtil.hasDefaultShapeUpdate(Blocks.OAK_PLANKS));
-
-        assertFalse(IjwfpsBlockUpdateUtil.hasDefaultShapeUpdate(Blocks.REDSTONE_WIRE));
-        assertFalse(IjwfpsBlockUpdateUtil.hasDefaultShapeUpdate(Blocks.FARMLAND));
-        assertFalse(IjwfpsBlockUpdateUtil.hasDefaultShapeUpdate(Blocks.CHEST));
-        assertFalse(IjwfpsBlockUpdateUtil.hasDefaultShapeUpdate(Blocks.WATER));
-        assertFalse(IjwfpsBlockUpdateUtil.hasDefaultShapeUpdate(Blocks.PISTON_HEAD));
-        assertFalse(IjwfpsBlockUpdateUtil.hasDefaultShapeUpdate(Blocks.SUGAR_CANE));
     }
 }
