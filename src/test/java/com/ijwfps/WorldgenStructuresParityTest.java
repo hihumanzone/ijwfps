@@ -2,7 +2,7 @@ package com.ijwfps;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.ijwfps.core.noise.PerlinTables;
+import com.ijwfps.core.math.PerlinTables;
 import org.junit.jupiter.api.Test;
 
 final class WorldgenStructuresParityTest {

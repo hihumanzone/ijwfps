@@ -18,8 +18,10 @@ OPTIMIZATION_PLAN.md
 FUTURE_IDEAS.md
 V4_DEVELOPMENT_PLAN.md
 docs/v3_study/
+docs/v4_study/
 docs/V3_IMPLEMENTATION_PLAN.md
 benchmarks/v3_study/
+benchmarks/v4/
 benchmarks/v3_release/boot_worldgen/
 benchmarks/v3_release/tour/
 benchmarks/v3_release/mp_client/
@@ -36,3 +38,4 @@ benchmarks/ablation_v1/parity_shots/
 benchmarks/ablation_v1/summary_partial.json
 *.jfr
 *.hprof
+.jqwik-database

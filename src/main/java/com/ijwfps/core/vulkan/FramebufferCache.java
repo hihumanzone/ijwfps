@@ -26,7 +26,15 @@ public final class FramebufferCache {
         boolean alive = true;
         long stamp;
 
-        Entry(long renderPass, int width, int height, int layers, int hash, long[] attachments, long vkFramebuffer, long stamp) {
+        Entry(
+                long renderPass,
+                int width,
+                int height,
+                int layers,
+                int hash,
+                long[] attachments,
+                long vkFramebuffer,
+                long stamp) {
             this.renderPass = renderPass;
             this.width = width;
             this.height = height;
@@ -113,7 +121,8 @@ public final class FramebufferCache {
         }
     }
 
-    public static int computeHash(long renderPass, int width, int height, int layers, LongBuffer attachments, int count) {
+    public static int computeHash(
+            long renderPass, int width, int height, int layers, LongBuffer attachments, int count) {
         long h = HashCommon.mix(renderPass);
         h = HashCommon.mix(h ^ (((long) width << 32) | (height & 0xFFFFFFFFL)));
         h = HashCommon.mix(h ^ (((long) layers << 16) ^ count));
@@ -214,15 +223,7 @@ public final class FramebufferCache {
             }
             idx = (idx + 1) & this.mask;
         }
-        Entry entry = new Entry(
-                renderPass,
-                width,
-                height,
-                layers,
-                hash,
-                attachments,
-                vkFramebuffer,
-                ++this.useCounter);
+        Entry entry = new Entry(renderPass, width, height, layers, hash, attachments, vkFramebuffer, ++this.useCounter);
         insertEntryIntoTable(entry);
         for (long view : attachments) {
             if (view != 0L) {

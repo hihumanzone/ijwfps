@@ -1,6 +1,8 @@
 plugins {
     id 'java'
     id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'com.github.spotbugs' version '6.5.15'
+    id 'com.diffplug.spotless' version '8.12.0'
 }
 
 version = project.mod_version
@@ -25,17 +27,37 @@ repositories {
     }
 }
 
+sourceSets {
+    bench {
+        java.srcDir 'src/bench/java'
+        compileClasspath += sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
+    jmh {
+        java.srcDir 'src/jmh/java'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += output + compileClasspath
+    }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     compileOnly "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
     compileOnly("maven.modrinth:sodium:mc26.4-0.9.4-fabric") { transitive = false }
     compileOnly("maven.modrinth:moreculling:1.10.0-beta.1") { transitive = false }
-    compileOnly("maven.modrinth:lithium:mc26.4-0.27.0-fabric") { transitive = false }
+    compileOnly("maven.modrinth:lithium:mc26.4-0.27.1-fabric") { transitive = false }
 
     testImplementation platform('org.junit:junit-bom:5.12.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'net.jqwik:jqwik:1.9.3'
+    testImplementation 'org.openjdk.jol:jol-core:0.17'
+    testImplementation("maven.modrinth:sodium:mc26.4-0.9.4-fabric") { transitive = false }
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    jmhImplementation 'org.openjdk.jmh:jmh-core:1.37'
+    jmhAnnotationProcessor 'org.openjdk.jmh:jmh-generator-annprocess:1.37'
+    jmhImplementation 'org.openjdk.jol:jol-core:0.17'
 }
 
 loom {
@@ -55,6 +77,7 @@ java {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 25
+    options.compilerArgs += ['-Xlint:all,-processing,-serial,-classfile']
 }
 
 processResources {
@@ -72,14 +95,76 @@ processResources {
 }
 
 test {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        includeEngines 'junit-jupiter', 'jqwik'
+    }
     testLogging {
         events 'passed', 'skipped', 'failed'
     }
+    systemProperty 'ijwfps.mainClassesDir', sourceSets.main.output.classesDirs.asPath
+    systemProperty 'ijwfps.prodJarPath', tasks.named('jar').get().archiveFile.get().asFile.absolutePath
 }
 
 jar {
     from('LICENSE') {
         rename { "${it}_${project.archives_base_name}" }
+    }
+}
+
+tasks.register('benchJar', Jar) {
+    group = 'verification'
+    description = 'Builds an ablation JAR weaving src/bench feature-toggle hooks (NEVER for release).'
+    archiveClassifier = 'bench'
+    dependsOn tasks.named('classes'), tasks.named('benchClasses')
+    from(sourceSets.main.output) {
+        exclude 'com/ijwfps/registry/FeatureFilterHook*.class'
+    }
+    from(sourceSets.bench.output)
+    from('LICENSE') {
+        rename { "${it}_${project.archives_base_name}" }
+    }
+}
+
+tasks.register('jmh', JavaExec) {
+    group = 'verification'
+    description = 'Runs OpenJDK JMH microbenchmarks from src/jmh (Stage S0 screening).'
+    dependsOn tasks.named('jmhClasses')
+    classpath = sourceSets.jmh.runtimeClasspath + sourceSets.test.runtimeClasspath
+    mainClass = 'org.openjdk.jmh.Main'
+    jvmArgs = ['-XX:+UseG1GC', '-Xmx2G']
+    def includePattern = project.findProperty('jmhInclude') ?: '.*'
+    def extraArgs = project.findProperty('jmhArgs')
+    if (extraArgs) {
+        args = extraArgs.toString().split(/\s+/).toList()
+    } else {
+        args = [includePattern.toString(), '-prof', 'gc', '-f', '1', '-wi', '2', '-w', '1s', '-i', '3', '-r', '1s']
+    }
+}
+
+spotbugs {
+    toolVersion = '4.10.2'
+    excludeFilter = file('config/spotbugs/exclude.xml')
+    effort = com.github.spotbugs.snom.Effort.valueOf('DEFAULT')
+    reportLevel = com.github.spotbugs.snom.Confidence.valueOf('MEDIUM')
+}
+
+tasks.named('spotbugsMain') {
+    reports {
+        html.required = true
+        text.required = true
+    }
+}
+tasks.named('spotbugsTest') { enabled = false }
+tasks.named('spotbugsBench') { enabled = false }
+tasks.named('spotbugsJmh') { enabled = false }
+
+spotless {
+    lineEndings 'UNIX'
+    java {
+        target 'src/main/java/**/*.java', 'src/bench/java/**/*.java', 'src/jmh/java/**/*.java', 'src/test/java/**/*.java'
+        palantirJavaFormat('2.103.0')
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
     }
 }

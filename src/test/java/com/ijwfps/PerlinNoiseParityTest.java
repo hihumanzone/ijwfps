@@ -2,7 +2,7 @@ package com.ijwfps;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.ijwfps.core.noise.PerlinTables;
+import com.ijwfps.core.math.PerlinTables;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
 import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
@@ -43,17 +43,13 @@ final class PerlinNoiseParityTest {
                 }
 
                 noise.addToVolume(vanilla, vol, hs, vs, factor);
-                PerlinTables.addToVolume(
-                        perms, offsets[0], offsets[1], offsets[2],
-                        fast, vol, hs, vs, factor
-                );
+                PerlinTables.addToVolume(perms, offsets[0], offsets[1], offsets[2], fast, vol, hs, vs, factor);
 
                 for (int i = 0; i < vol.size(); i++) {
                     assertEquals(
                             Float.floatToRawIntBits(vanilla.get(i)),
                             Float.floatToRawIntBits(fast.get(i)),
-                            "Mismatch at seed=" + seed + ", vol=" + vIdx + ", idx=" + i
-                    );
+                            "Mismatch at seed=" + seed + ", vol=" + vIdx + ", idx=" + i);
                 }
             }
         }
@@ -79,10 +75,6 @@ final class PerlinNoiseParityTest {
 
     private static double[] extractOffsets(long seed) {
         RandomSource r = RandomSource.create(seed);
-        return new double[]{
-            r.nextDouble() * 256.0,
-            r.nextDouble() * 256.0,
-            r.nextDouble() * 256.0
-        };
+        return new double[] {r.nextDouble() * 256.0, r.nextDouble() * 256.0, r.nextDouble() * 256.0};
     }
 }

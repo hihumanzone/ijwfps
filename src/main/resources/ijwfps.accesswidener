@@ -12,6 +12,7 @@ accessible field net/minecraft/client/renderer/StagedVertexBuffer$Draw indexOffs
 accessible method net/minecraft/client/renderer/StagedVertexBuffer$Draw indexType ()Lcom/mojang/renderpearl/api/pipeline/IndexType;
 accessible method net/minecraft/client/renderer/StagedVertexBuffer$Draw freeVertexData ()V
 accessible class net/minecraft/client/renderer/StagedVertexBuffer$GpuBufferPool
+accessible method net/minecraft/client/renderer/StagedVertexBuffer$GpuBufferPool <init> (Ljava/util/function/Supplier;I)V
 accessible class net/minecraft/client/renderer/feature/RenderTypeFeatureRenderer$Group
 accessible class net/minecraft/client/gui/font/glyphs/BakedSheetGlyph$EffectInstance
 accessible class net/minecraft/client/gui/font/glyphs/BakedSheetGlyph$GlyphInstance
@@ -25,3 +26,22 @@ accessible class com/mojang/renderpearl/backend/vulkan/VulkanQueue$Submission$Su
 accessible method com/mojang/renderpearl/backend/vulkan/VulkanQueue$Submission$SubmitStage <init> ()V
 accessible class com/mojang/renderpearl/backend/vulkan/VulkanQueue$Submission$SemaphoreOp
 accessible method com/mojang/renderpearl/backend/vulkan/VulkanQueue$Submission$SemaphoreOp <init> (JJJ)V
+accessible class net/minecraft/client/renderer/block/dispatch/multipart/MultiPartModel$SharedBakedState
+accessible class net/minecraft/world/level/biome/Climate$RTree
+accessible class net/minecraft/world/level/biome/Climate$RTree$Node
+accessible field net/minecraft/world/level/biome/Climate$RTree$Node parameterSpace [Lnet/minecraft/world/level/biome/Climate$Parameter;
+accessible class net/minecraft/world/level/biome/Climate$RTree$Leaf
+accessible field net/minecraft/world/level/biome/Climate$RTree$Leaf value Ljava/lang/Object;
+accessible class net/minecraft/world/level/biome/Climate$RTree$SubTree
+accessible method net/minecraft/world/level/biome/BiomeManager prepareFiddleSeed (JIII)J
+accessible method net/minecraft/world/level/biome/BiomeManager nextFiddleSeed (JJ)J
+accessible method net/minecraft/world/level/biome/BiomeManager getFiddle (J)D
+accessible field com/mojang/blaze3d/platform/NativeImage pixels J
+accessible field com/mojang/blaze3d/platform/NativeImage format Lcom/mojang/blaze3d/platform/NativeImage$Format;
+accessible class net/minecraft/client/gui/font/providers/UnihexProvider$Glyph
+accessible field net/minecraft/client/renderer/StagedVertexBuffer$Draw vertexBufferSize I
+accessible field net/minecraft/client/renderer/StagedVertexBuffer$Draw indexCount I
+accessible field net/minecraft/client/renderer/StagedVertexBuffer$Draw format Lcom/mojang/blaze3d/vertex/VertexFormat;
+accessible field net/minecraft/client/renderer/StagedVertexBuffer$Draw primitiveTopology Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;
+accessible class net/minecraft/client/renderer/StagedVertexBuffer$GpuBufferPool$PendingRecycle
+accessible method net/minecraft/client/renderer/StagedVertexBuffer$GpuBufferPool$PendingRecycle <init> (Ljava/util/List;Lcom/mojang/renderpearl/api/commands/GpuFence;)V

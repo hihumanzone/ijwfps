@@ -1,5 +1,8 @@
 package com.ijwfps;
 
+import com.ijwfps.registry.FeatureRegistry;
+import com.ijwfps.registry.FeatureResolver;
+import com.ijwfps.registry.IjwfpsRuntime;
 import net.fabricmc.api.ModInitializer;
 
 /**
@@ -8,12 +11,18 @@ import net.fabricmc.api.ModInitializer;
 public final class IjwfpsMod implements ModInitializer {
     @Override
     public void onInitialize() {
+        FeatureResolver.ResolutionResult res = IjwfpsRuntime.resolution();
+        int total = FeatureRegistry.all().size();
+        int active = res != null ? res.enabledFeatures().size() : total;
+        int disabled = res != null ? res.disabledReasons().size() : 0;
         IjwfpsConfig.LOGGER.info(
-                "IJWFPS initialized (Sodium={}, Iris={}, Lithium={}, MoreCulling={})",
+                "IJWFPS initialized ({}/{} features active, {} disabled; Sodium={}, Iris={}, Lithium={}, MoreCulling={})",
+                active,
+                total,
+                disabled,
                 IjwfpsConfig.SODIUM_LOADED,
                 IjwfpsConfig.IRIS_LOADED,
                 IjwfpsConfig.LITHIUM_LOADED,
-                IjwfpsConfig.MORE_CULLING_LOADED
-        );
+                IjwfpsConfig.MORE_CULLING_LOADED);
     }
 }

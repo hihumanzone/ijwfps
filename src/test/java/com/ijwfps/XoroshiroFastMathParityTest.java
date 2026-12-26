@@ -2,7 +2,7 @@ package com.ijwfps;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.ijwfps.core.noise.XoroshiroFastMath;
+import com.ijwfps.core.math.XoroshiroFastMath;
 import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 import org.junit.jupiter.api.Test;
 

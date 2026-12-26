@@ -3,7 +3,7 @@ package com.ijwfps;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.ijwfps.core.chunk.IjwfpsShapePairCache;
+import com.ijwfps.bridge.chunk.IjwfpsShapePairCache;
 import java.util.Arrays;
 import java.util.Random;
 import net.minecraft.SharedConstants;
@@ -42,9 +42,7 @@ final class Tier1To3ParityTest {
 
         for (int i = 0; i < 1000; i++) {
             q.rotationYXZ(
-                    rng.nextFloat() * 6.283185F,
-                    (rng.nextFloat() - 0.5F) * 3.141592F,
-                    rng.nextFloat() * 6.283185F);
+                    rng.nextFloat() * 6.283185F, (rng.nextFloat() - 0.5F) * 3.141592F, rng.nextFloat() * 6.283185F);
             if ((i & 1) == 1) {
                 // Also verify non-unit quaternions match JOML's ww form
                 float mul = 0.5F + rng.nextFloat() * 1.5F;

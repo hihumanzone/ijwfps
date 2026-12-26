@@ -7,8 +7,7 @@ import org.joml.Vector3f;
  * {@code VertexConsumer#putBakedQuad}.
  */
 public final class BakedQuadScratch {
-    public static final ThreadLocal<BakedQuadScratch> THREAD_LOCAL =
-            ThreadLocal.withInitial(BakedQuadScratch::new);
+    public static final ThreadLocal<BakedQuadScratch> THREAD_LOCAL = ThreadLocal.withInitial(BakedQuadScratch::new);
 
     public final Vector3f normal = new Vector3f();
     public final Vector3f position = new Vector3f();

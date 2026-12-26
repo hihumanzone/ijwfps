@@ -1,5 +1,7 @@
 package com.ijwfps.core.vulkan;
 
+import com.ijwfps.bridge.vulkan.PersistentMappingTarget;
+
 /**
  * Idempotent unmap callback that decrements the host mapping reference count without invoking {@code vmaUnmapMemory}.
  */

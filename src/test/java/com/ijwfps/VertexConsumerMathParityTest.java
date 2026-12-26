@@ -2,7 +2,7 @@ package com.ijwfps;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.ijwfps.core.render.BufferBuilderBatchWriter;
+import com.ijwfps.bridge.render.BufferBuilderBatchWriter;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;

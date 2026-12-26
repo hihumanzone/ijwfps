@@ -117,7 +117,8 @@ public final class OreFeatureScratch {
                 return hit;
             }
         }
-        ChunkAccess chunk = level.getChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        ChunkAccess chunk =
+                level.getChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
         LevelChunkSection section = chunk.getSection(sectionIndex);
         section.acquire();
         if (this.cachedSectionCount < INLINE_SECTION_CAP) {

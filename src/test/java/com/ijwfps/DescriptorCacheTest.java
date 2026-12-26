@@ -85,14 +85,13 @@ class DescriptorCacheTest {
 
     @Test
     void scopedBarriersIncludeSpecRequiredMasksWithoutAllCommandsOrRopStall() {
-        assertTrue((IjwfpsVulkanBarriers.BUFFER_DST_STAGE
-                        & KHRSynchronization2.VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT_KHR)
-                != 0L);
-        assertTrue((IjwfpsVulkanBarriers.BUFFER_DST_ACCESS
-                        & KHRSynchronization2.VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT_KHR)
-                != 0L);
-        assertTrue((IjwfpsVulkanBarriers.BUFFER_DST_ACCESS
-                        & KHRSynchronization2.VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR)
+        assertTrue(
+                (IjwfpsVulkanBarriers.BUFFER_DST_STAGE & KHRSynchronization2.VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT_KHR)
+                        != 0L);
+        assertTrue(
+                (IjwfpsVulkanBarriers.BUFFER_DST_ACCESS & KHRSynchronization2.VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT_KHR)
+                        != 0L);
+        assertTrue((IjwfpsVulkanBarriers.BUFFER_DST_ACCESS & KHRSynchronization2.VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR)
                 != 0L);
         assertEquals(
                 0L,

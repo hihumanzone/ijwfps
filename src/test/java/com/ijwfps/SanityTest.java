@@ -9,6 +9,6 @@ final class SanityTest {
     @Test
     void verifyTargetMinecraftVersion() {
         SharedConstants.tryDetectVersion();
-        assertEquals("26.4", SharedConstants.getCurrentVersion().name());
+        assertEquals("26.4.1", SharedConstants.getCurrentVersion().name());
     }
 }

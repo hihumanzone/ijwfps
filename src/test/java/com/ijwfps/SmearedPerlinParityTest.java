@@ -2,7 +2,7 @@ package com.ijwfps;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.ijwfps.core.noise.SmearedPerlinFastPath;
+import com.ijwfps.core.math.SmearedPerlinFastPath;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
 import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
@@ -47,16 +47,7 @@ final class SmearedPerlinParityTest {
 
                 noise.addToVolume(vanilla, vol, xzs, ys, amp);
                 SmearedPerlinFastPath.addToVolume(
-                        perms,
-                        offsets[0],
-                        offsets[1],
-                        offsets[2],
-                        fudge,
-                        fast,
-                        vol,
-                        xzs,
-                        ys,
-                        amp);
+                        perms, offsets[0], offsets[1], offsets[2], fudge, fast, vol, xzs, ys, amp);
 
                 for (int i = 0; i < vol.size(); i++) {
                     assertEquals(

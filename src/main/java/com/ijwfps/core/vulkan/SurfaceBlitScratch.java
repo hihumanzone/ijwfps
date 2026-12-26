@@ -75,9 +75,8 @@ public final class SurfaceBlitScratch {
         mem.sType$Default();
         mem.srcAccessMask(KHRSynchronization2.VK_ACCESS_2_TRANSFER_READ_BIT_KHR);
         mem.dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT_KHR);
-        mem.dstAccessMask(
-                KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR
-                        | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR);
+        mem.dstAccessMask(KHRSynchronization2.VK_ACCESS_2_MEMORY_READ_BIT_KHR
+                | KHRSynchronization2.VK_ACCESS_2_MEMORY_WRITE_BIT_KHR);
 
         this.postDepInfo.sType$Default();
         this.postDepInfo.pMemoryBarriers(this.postMemBarriers);
@@ -93,13 +92,11 @@ public final class SurfaceBlitScratch {
     }
 
     public void blitVulkan(
-            VkCommandBuffer cmd,
-            long srcImage,
-            long swapchainImage,
-            int copyWidth,
-            int copyHeight,
-            int srcMipLevel) {
+            VkCommandBuffer cmd, long srcImage, long swapchainImage, int copyWidth, int copyHeight, int srcMipLevel) {
         VkImageMemoryBarrier2 pre = this.preImageBarriers.get(0);
+        // Must overlap the acquire semaphore's BLIT_BIT wait stage so the UNDEFINED -> TRANSFER_DST
+        // layout transition has a valid execution dependency after vkAcquireNextImageKHR (SyncVal).
+        pre.srcStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_BLIT_BIT_KHR);
         pre.dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_BLIT_BIT_KHR);
         pre.dstAccessMask(KHRSynchronization2.VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR);
         pre.image(swapchainImage);
@@ -128,6 +125,7 @@ public final class SurfaceBlitScratch {
             int srcMipLevel,
             int graphicsQueueFamilyIndex) {
         VkImageMemoryBarrier2 pre = this.preImageBarriers.get(0);
+        pre.srcStageMask(0L);
         pre.dstStageMask(KHRSynchronization2.VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR);
         pre.dstAccessMask(KHRSynchronization2.VK_ACCESS_2_TRANSFER_WRITE_BIT_KHR);
         pre.image(vkBlitTarget);
@@ -148,12 +146,7 @@ public final class SurfaceBlitScratch {
     }
 
     private void recordFlipBlit(
-            VkCommandBuffer cmd,
-            long srcImage,
-            long dstImage,
-            int copyWidth,
-            int copyHeight,
-            int srcMipLevel) {
+            VkCommandBuffer cmd, long srcImage, long dstImage, int copyWidth, int copyHeight, int srcMipLevel) {
         VkImageBlit blit = this.blitRegion.get(0);
         blit.srcSubresource().mipLevel(srcMipLevel);
         VkOffset3D.Buffer srcOffsets = blit.srcOffsets();
@@ -164,13 +157,7 @@ public final class SurfaceBlitScratch {
         dstOffsets.position(1).x(copyWidth).y(0).z(1);
         dstOffsets.position(0);
         VK12.vkCmdBlitImage(
-                cmd,
-                srcImage,
-                IMAGE_LAYOUT_GENERAL,
-                dstImage,
-                IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                this.blitRegion,
-                0);
+                cmd, srcImage, IMAGE_LAYOUT_GENERAL, dstImage, IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, this.blitRegion, 0);
     }
 
     public void free() {

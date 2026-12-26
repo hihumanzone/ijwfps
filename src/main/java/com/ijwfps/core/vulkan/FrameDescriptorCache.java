@@ -169,8 +169,7 @@ public final class FrameDescriptorCache {
      * @return {@code true} if cached and owned by {@link #endSubmit(LongConsumer)}, or
      *     {@code false} if the table cap was reached (caller must queue destruction itself).
      */
-    public boolean insertTransientBufferView(
-            long vkBuffer, long offset, long range, int format, long vkBufferView) {
+    public boolean insertTransientBufferView(long vkBuffer, long offset, long range, int format, long vkBufferView) {
         if (vkBufferView == 0L || this.viewSize >= this.maxTransientViews) {
             return false;
         }

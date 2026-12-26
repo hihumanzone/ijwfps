@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.ijwfps.core.nbt.IjwfpsSmallTagMap;
+import com.ijwfps.core.collections.IjwfpsSmallTagMap;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -38,7 +38,9 @@ final class CompoundTagSmallMapParityTest {
             assertEquals(ref.hashCode(), small.hashCode());
 
             if (count > 0) {
-                assertEquals(ref.put("key_0", StringTag.valueOf("updated")), small.put("key_0", StringTag.valueOf("updated")));
+                assertEquals(
+                        ref.put("key_0", StringTag.valueOf("updated")),
+                        small.put("key_0", StringTag.valueOf("updated")));
                 assertEquals(ref.get("key_0"), small.get("key_0"));
                 assertTrue(small.containsKey("key_0"));
                 assertTrue(small.containsValue(StringTag.valueOf("updated")));

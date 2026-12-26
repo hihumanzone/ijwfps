@@ -2,19 +2,22 @@ package com.ijwfps.core.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.core.BlockPos;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.lwjgl.system.MemoryStack;
 
 /**
  * Caches single-thread Render-thread resources ({@link MemoryStack}, reusable
- * {@link BlockPos.MutableBlockPos}, and {@link Quaternionf}) using an inexpensive thread
- * identity check instead of repeated {@code ThreadLocal.get()} lookups or per-frame heap allocations.
+ * {@link BlockPos.MutableBlockPos}, {@link Quaternionf}, and {@link Matrix4f}) using an
+ * inexpensive thread identity check instead of repeated {@code ThreadLocal.get()} lookups or
+ * per-frame heap allocations.
  */
 public final class RenderThreadStack {
     private static volatile Thread renderThread;
     private static MemoryStack cachedStack;
     private static final BlockPos.MutableBlockPos RENDER_BLOCK_POS = new BlockPos.MutableBlockPos();
     private static final Quaternionf RENDER_QUAT = new Quaternionf();
+    private static final Matrix4f RENDER_MAT4 = new Matrix4f();
 
     private RenderThreadStack() {}
 
@@ -55,5 +58,9 @@ public final class RenderThreadStack {
 
     public static Quaternionf acquireScratchQuat() {
         return isRenderThreadFast() ? RENDER_QUAT : new Quaternionf();
+    }
+
+    public static Matrix4f acquireScratchMat4() {
+        return isRenderThreadFast() ? RENDER_MAT4 : new Matrix4f();
     }
 }
