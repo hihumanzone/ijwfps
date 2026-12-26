@@ -46,62 +46,78 @@
 
 ## Performance Comparison
 
-Live, synchronized side-by-side gameplay capture comparing the **complete 16-mod companion stack without `IJWFPS`** (left) against the **exact same configuration with `IJWFPS` added** (right). *(Captured on `IJWFPS 3.0.1`; `4.0.0` substantially expands these gains across draw calls, entities, particles, text/HUD, GUI, meshing, server AI, lighting, worldgen, and asset reloads — see Measured Benchmarks below.)*
+Live, synchronized side-by-side gameplay capture comparing the **complete 16-mod companion stack without `IJWFPS`** (left) against the **exact same configuration with `IJWFPS 4.0.0` added** (right).
 
 ### Testing Conditions
 
 - **Identical environment & settings:** Separate clean test instance with fresh default configs, `1280×720` windowed resolution, VSync **OFF**, uncapped FPS (`maxFps: 260`), default Render & Simulation Distance **`12`**, `guiScale: 3`, and chat hidden.
-- **Identical world & camera path:** Both runs load a fresh copy of the same pre-built world snapshot at fixed starting coordinates `(0.5, 226.5, -35.0)` facing south (`yaw 0.0°`, `pitch 14.0°`), warm up idle for **`18 s`** + **`3.5 s`** with the native `F3 + 2` debug overlay active, then fly continuously forward (`W` held for `10.0 s`) over three dense stress zones: **Village Plaza** (`72` mobs + `36` lecterns) → **Dense Courtyard** (`64` chests, `48` signs, `48` banners, `16` smoking campfires, `100` armored armor stands) → **Redstone & Pistons** (`4` pulsing piston/slime/lamp arrays).
-- **Measurement tools:** Unmodified gameplay video (`60 FPS` QuickSync hardware capture on Intel iGPU, synchronized to sky motion onset), per-frame timings recorded via a zero-allocation render-loop `-javaagent` timing tap alongside native in-game `F3 + 2` counters, Java Flight Recorder (`settings=default`), `-Xlog:gc`, and `nvidia-smi` (`5 Hz`). Captured sequentially on an idle machine (Intel Core Ultra 7 255HX, RTX 5070 Laptop GPU, Java 25, `512 MiB–4096 MiB` G1GC).
+- **Identical natural-terrain world & camera path:** Both runs load a fresh copy of the same pre-built Overworld valley snapshot (`sunflower_plains` at `(1792.5, 83.5, 610.0)`, facing south `yaw 0.0°`, `pitch 17.0°`), warm up idle for **`18 s`** + **`3.5 s`** with the native `F3 + 2` debug overlay active, then follow an identical **`12.2 s`** scripted showcase path across five workloads:
+  1. **Village, Signs & Entities (`0.0–3.0 s`):** Sunlit village square with cottages, striped market stalls, fountain, `58` glowing multi-line colored wall signs, `24` lecterns, `24` glow item frames, and `116` persistent mobs (villagers, cows, dyed sheep, pigs, chickens, iron golems).
+  2. **Conservatory & Particles (`3.0–5.7 s`):** Stained-glass botanical conservatory, `4` colored beacon beams, `64` chests, `48` banners, `72` fully armored armor stands, `36` signal campfires & soul campfires, and `33` hanging spore blossoms.
+  3. **Redstone & Lighting (`5.7–7.8 s`):** `4` self-sustaining observer-repeater wave banks driving `48` sticky pistons, `96` flashing redstone lamps (continuous dynamic lighting updates), and `12` minecarts racing on dual elevated powered-rail loops.
+  4. **Inventory & Tooltip UI (`7.8–9.6 s`):** Creative inventory opened over the active overlook while hovering an enchanted Cyan Shulker Box (`5`-item multi-line tooltip alongside `45` 3D block icons and `F3 + 2`).
+  5. **New Terrain & Chunks (`9.6–12.2 s`):** Sprint-flight straight out over untouched natural hills, lakes, and freshly streaming/meshing ungenerated chunks.
+- **Measurement tools:** Unmodified gameplay video (`60 FPS` QuickSync hardware capture on Intel iGPU, synchronized to the exact UI-open frame), per-frame timings recorded via a zero-allocation render-loop `-javaagent` timing tap alongside native in-game `F3 + 2` counters, Java Flight Recorder (`settings=default`), `-Xlog:gc`, and `nvidia-smi` (`5 Hz`). Captured sequentially on AC power on an idle machine (Intel Core Ultra 7 255HX, RTX 5070 Laptop GPU, Java 25, `512 MiB–4096 MiB` G1GC).
 
 ### Side-by-Side Gameplay & Live Telemetry
 
 <p align="center">
-  <img src="assets/performance_comparison.gif" alt="Side-by-side Minecraft gameplay comparison: Without Mod (16 Companion Mods) vs With Mod (+ IJWFPS)" width="100%" />
+  <img src="assets/performance_comparison.gif" alt="Side-by-side Minecraft gameplay comparison: Without IJWFPS (16 Companion Mods) vs With IJWFPS (+ IJWFPS 4.0.0)" width="100%" />
 </p>
 
 ### Configurations Compared
 
 Every setting, resource pack state, world save, and companion mod is identical apart from **`IJWFPS`**:
 
-| Without Mod (`16` Mods) | With Mod (`17` Mods) |
+| Without IJWFPS (`16` Mods) | With IJWFPS (`17` Mods) |
 |---|---|
 | `BadOptimizations 3.0.2` | `BadOptimizations 3.0.2` |
-| `Better Block Entities 1.4.1` | `Better Block Entities 1.4.1` |
+| `Better Block Entities 1.5.1` | `Better Block Entities 1.5.1` |
 | `Cloth Config 26.4.173` | `Cloth Config 26.4.173` |
 | `Cull Leaves 4.1.2` | `Cull Leaves 4.1.2` |
 | `Dynamic FPS 3.11.11` | `Dynamic FPS 3.11.11` |
 | `Entity Culling 1.12.3` | `Entity Culling 1.12.3` |
-| `Fabric API 0.169.4` | `Fabric API 0.169.4` |
+| `Fabric API 0.170.1` | `Fabric API 0.170.1` |
 | `Fast IP Ping 1.0.13` | `Fast IP Ping 1.0.13` |
 | `FerriteCore 9.0.0` | `FerriteCore 9.0.0` |
-| `ImmediatelyFast 1.18.0` | `ImmediatelyFast 1.18.0` |
-| — | **`IJWFPS 3.0.1`** *(added)* |
-| `Lithium 0.27.0` | `Lithium 0.27.0` |
+| `ImmediatelyFast 1.18.1` | `ImmediatelyFast 1.18.1` |
+| — | **`IJWFPS 4.0.0`** *(added)* |
+| `Lithium 0.27.1` | `Lithium 0.27.1` |
 | `ModernFix 5.27.21-build.3` | `ModernFix 5.27.21-build.3` |
 | `MoreCulling 1.10.0-beta.1` | `MoreCulling 1.10.0-beta.1` |
 | `Reese's Sodium Options 2.2.9` | `Reese's Sodium Options 2.2.9` |
-| `Sodium Extra 0.9.9` | `Sodium Extra 0.9.9` |
+| `Sodium Extra 0.9.10` | `Sodium Extra 0.9.10` |
 | `Sodium 0.9.4` | `Sodium 0.9.4` |
 
-### Measured Differences (`10.0 s` Flight Window — Capture Run)
+### Measured Differences (`12.25 s` Showcase Run)
 
-| Metric | Without Mod (`16` Mods) | With Mod (`+ IJWFPS`) | Difference |
+| Metric | Without IJWFPS (`16` Mods) | With IJWFPS (`+ IJWFPS 4.0.0`) | Difference |
 |---|---:|---:|---:|
-| **Rendered Frames** | `5,797` | **`6,833`** | **`+1,036` frames (`+17.9%`)** |
-| **Average FPS** *(FrameTap / JFR `ClientFps`)* | `578.8` *(JFR `555.3`)* | **`682.7`** *(JFR **`650.8`**)* | **`+18.0%`** *(JFR `+17.2%`)* |
-| **Median (`P50`) FPS** | `751.8` | **`852.0`** | **`+13.3%`** |
-| **1% Low FPS** *(worst 1% frames)* | `124.8` | **`151.7`** | **`+21.6%`** |
-| **0.1% Low FPS** *(worst 0.1% frames)* | `76.0` | **`77.4`** | **`+1.8%`** |
-| **Mean Frame Time** | `1.728 ms` | **`1.465 ms`** | **`-15.2%`** |
-| **P95 / P99 Frame Time** | `3.529 ms` / `5.609 ms` | **`2.932 ms`** / **`4.537 ms`** | **`-16.9%`** / **`-19.1%`** |
-| **Frame-Time Jitter (Stdev)** | `1.095 ms` | **`0.897 ms`** | **`-18.1%`** |
-| **Slow Frames (`> 4 ms`)** | `3.29%` | **`1.38%`** | **`-58.1%` fewer spikes** |
-| **Total Allocation Rate** *(all threads, JFR)* | `734.4 MiB/s` (`8,212.6 MiB`) | **`585.3 MiB/s`** (`6,528.7 MiB`) | **`-20.3%`** (`-149.1 MiB/s`) |
-| **Young GC Cycles / Total STW Pause** *(JFR)* | `26` young / `186.96 ms` | **`22`** young / **`169.54 ms`** | **`-15.4%`** GCs / **`-9.3%`** pause |
-| **Integrated Server MSPT** *(JFR)* | `6.57 ms` *(max `10.62 ms`)* | **`6.03 ms`** *(max `10.12 ms`)* | **`-8.2%`** |
-| **JVM CPU Utilization** *(JFR)* | `22.01%` | **`20.51%`** | **`-6.8%` less CPU** |
-| **GPU Utilization** *(`nvidia-smi`)* | `32.1%` *(avg `706 MiB` VRAM)* | **`34.0%`** *(avg `708 MiB` VRAM)* | **`+1.9 pp` better fed** |
+| **Rendered Frames** | `5,501` | **`6,778`** | **`+1,277` frames (`+23.2%`)** |
+| **Average FPS** *(FrameTap / JFR `ClientFps`)* | `448.5` *(JFR `395.2`)* | **`553.5`** *(JFR **`497.9`**)* | **`+23.4%`** *(JFR `+26.0%`)* |
+| **Median (`P50`) FPS** | `628.1` | **`723.0`** | **`+15.1%`** |
+| **1% Low FPS** *(worst 1% frames)* | `82.7` | **`97.9`** | **`+18.4%`** |
+| **0.1% Low FPS** *(worst 0.1% frames)* | `31.8` | **`37.9`** | **`+19.2%`** |
+| **Mean Frame Time** | `2.230 ms` | **`1.807 ms`** | **`-19.0%`** |
+| **P95 / P99 Frame Time** | `5.168 ms` / `7.968 ms` | **`3.860 ms`** / **`5.899 ms`** | **`-25.3%`** / **`-26.0%`** |
+| **Frame-Time Jitter (Stdev)** | `2.091 ms` | **`1.571 ms`** | **`-24.9%`** |
+| **Slow Frames (`> 4 ms`)** | `11.23%` | **`4.47%`** | **`-60.2%` fewer spikes** |
+| **Total Allocation Rate** *(all threads, JFR)* | `784.4 MiB/s` (`10,169.7 MiB`) | **`679.7 MiB/s`** (`8,799.7 MiB`) | **`-13.3%`** (`-104.7 MiB/s`) |
+| **Render Thread Allocation Rate** *(JFR)* | `550.7 MiB/s` | **`478.6 MiB/s`** | **`-13.1%`** |
+| **Young GC Cycles / Total STW Pause** *(JFR)* | `28` young / `228.85 ms` | **`23`** young / **`202.24 ms`** | **`-17.9%`** GCs / **`-11.6%`** pause |
+| **Integrated Server MSPT** *(JFR)* | `6.40 ms` *(max `7.52 ms`)* | **`6.17 ms`** *(max `7.08 ms`)* | **`-3.6%`** |
+| **JVM CPU Utilization** *(JFR)* | `18.30%` | **`16.85%`** | **`-7.9%` less CPU** |
+| **GPU Utilization** *(`nvidia-smi`)* | `28.4%` *(avg `580 MiB` VRAM)* | **`32.9%`** *(avg `578 MiB` VRAM)* | **`+4.5 pp` better fed** |
+
+#### Per-Zone Breakdown — Average FPS (`1%` Low)
+
+| Showcase Zone | Without IJWFPS | With IJWFPS | Gain |
+|---|---:|---:|---:|
+| **Village, Glowing Signs & Entities** (`0.0–3.0 s`) | `214.9` (`68.6`) | **`292.7`** (`71.8`) | **`+36.2%`** |
+| **Conservatory, Armor Stands & Particles** (`3.0–5.7 s`) | `311.0` (`88.1`) | **`438.6`** (`114.4`) | **`+41.0%`** |
+| **Active Redstone, Lamps & Minecarts** (`5.7–7.8 s`) | `546.3` (`127.1`) | **`660.4`** (`147.2`) | **`+20.9%`** |
+| **Inventory & Enchanted Tooltip UI** (`7.8–9.6 s`) | `530.4` (`54.8`) | **`623.1`** (`69.0`) | **`+17.5%`** |
+| **New Terrain & Streaming Chunks** (`9.6–12.2 s`) | `718.5` (`154.7`) | **`834.5`** (`167.6`) | **`+16.1%`** |
 
 ---
 
