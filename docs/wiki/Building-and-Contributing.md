@@ -25,7 +25,7 @@ Clone the repository and run the full verification + build pipeline:
 ./gradlew check build
 ```
 
-- Built release JARs are written to `build/libs/` (for example, `build/libs/ijwfps-5.0.0+mc26.4.1.jar`).
+- Built release JARs are written to `build/libs/` (for example, `build/libs/ijwfps-5.0.1+mc26.4.1.jar`).
 - Compilation enforces `-Xlint:all,-processing,-serial,-classfile` on Java `25`.
 
 ---
@@ -42,7 +42,7 @@ Clone the repository and run the full verification + build pipeline:
 
 ### Test Suite Overview (`src/test/java/com/ijwfps/` & `src/jcstress/`)
 
-IJWFPS ships **`107` automated tests** across `28+` JUnit 5 & `jqwik` test classes plus JCStress concurrency tests:
+IJWFPS ships **`106` automated tests** across `28+` JUnit 5 & `jqwik` test classes plus JCStress concurrency tests:
 - **Registry, Bytecode, Finality & Wiki Hygiene:** [`RegistryAndHygieneTest.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/test/java/com/ijwfps/RegistryAndHygieneTest.java) (`1:1` `ijwfps.mixins.json` ↔ `FeatureRegistry` parity, companion version-range guards, external override precedence/cascade, zero bench hooks in production `.class` bytecode), [`BytecodeSizeAndFinalityGateTest.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/test/java/com/ijwfps/v5/BytecodeSizeAndFinalityGateTest.java) (enforcing `< 325 B` HotSpot C2 `FreqInlineSize` on V5 hot methods and zero new mutable access wideners), and [`WikiSyncHygieneTest.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/test/java/com/ijwfps/WikiSyncHygieneTest.java) (code-to-wiki parity).
 - **Object Layout & Memory:** [`CoreObjectLayoutTest.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/test/java/com/ijwfps/CoreObjectLayoutTest.java) (OpenJDK JOL layout assertions, e.g., `IjwfpsSmallTagMap` `<= 32 B`).
 - **V5 Engine & Concurrency Suites:** `M1ArbiterAndSafetyTest`, `M2EngineTests`, `M3EngineTests`, `M4EngineTests`, `M5EngineTests`, plus ARM64 `JCStress` tests in `src/jcstress/` executed via `.github/workflows/v5-ci.yml`.

@@ -419,16 +419,6 @@ public final class FeatureRegistry {
                     .summary(
                             "Direct trusted normal solver, C2-inlined Sodium cuboid batch emitter, per-frame sprite-active dedup, 2-axis Z=0 FastMatrixRotate, ItemStackRenderState AABB cache, consecutive VertexConsumer reuse, and flat ModelPart children arrays (V5-RFC-013).")
                     .build(),
-            FeatureDef.builder("render.entity_gpu_part_instancing", Domain.D6_ENTITIES_PARTICLES, RiskBand.R5)
-                    .rfc("V5-RFC-015")
-                    .mixins(
-                            "d6_entities.entity_gpu_instancing.ModelPartInstancedMeshMixin",
-                            "d6_entities.entity_gpu_instancing.ModelFeatureRendererGpuInstancingMixin",
-                            "d6_entities.entity_gpu_instancing.RenderTypeFeatureRendererInstancingMixin",
-                            "d6_entities.entity_gpu_instancing.ShaderManagerEntityInstancingMixin")
-                    .summary(
-                            "Hardware-instanced ModelPart rendering using RenderPearl dual-binding VertexFormat (24 B static atlas + 64 B/instance transforms), Vulkan-only with Iris/shader/coplanar-overlay fallbacks, OnDiskCrashSentinel, and SwitchPoint breaker (V5-RFC-015).")
-                    .build(),
 
             // =========================================================================
             // D7: UI, HUD, Text & Fonts

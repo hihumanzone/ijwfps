@@ -1,6 +1,6 @@
 ### IJWFPS Wiki
 - [Home](Home)
-- [Feature Index (All 80)](Feature-Index)
+- [Feature Index (All 79)](Feature-Index)
 
 ### Guides
 - [Installation & Requirements](Installation-and-Requirements)

@@ -58,5 +58,3 @@ accessible field net/minecraft/client/renderer/item/ItemStackRenderState$LayerRe
 accessible field net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState extents Ljava/util/function/Supplier;
 accessible field net/minecraft/client/model/geom/ModelPart cubes Ljava/util/List;
 accessible field net/minecraft/client/model/geom/ModelPart children Ljava/util/Map;
-accessible field net/minecraft/client/renderer/feature/RenderTypeFeatureRenderer groups Ljava/util/List;
-accessible field net/minecraft/client/renderer/rendertype/RenderType nonOitPipeline Lcom/mojang/blaze3d/pipeline/RenderPipeline;

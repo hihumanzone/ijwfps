@@ -66,7 +66,7 @@ final class RegistryAndHygieneTest {
         }
 
         assertEquals(declaredInJson, declaredInRegistry, "ijwfps.mixins.json and FeatureRegistry must match 1:1");
-        assertEquals(188, declaredInRegistry.size());
+        assertEquals(184, declaredInRegistry.size());
     }
 
     @Test

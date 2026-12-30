@@ -1,8 +1,8 @@
-# Feature Index (All 80 Registered Features)
+# Feature Index (All 79 Registered Features)
 
-Master catalog of every optimization feature declared in [`FeatureRegistry.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/registry/FeatureRegistry.java) for `IJWFPS 5.0.0` (`80` features owning `188` mixins: `70` common + `118` client). Every Feature ID below is valid in [`custom."ijwfps:overrides"`](Mod-Author-Overrides-API) and links directly to its full explanation.
+Master catalog of every optimization feature declared in [`FeatureRegistry.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/registry/FeatureRegistry.java) (`79` features owning `184` mixins: `70` common + `114` client). Every Feature ID below is valid in [`custom."ijwfps:overrides"`](Mod-Author-Overrides-API) and links directly to its full explanation.
 
-> **Active count on the 17-companion-mod recommended stack:** `74 / 80` active (`6` vanilla-only fallbacks auto-disabled when `Sodium`, `Iris`, and `Lithium` are present).
+> **Active count on the 17-companion-mod recommended stack:** `73 / 79` active (`6` vanilla-only fallbacks auto-disabled when `Sodium`, `Iris`, and `Lithium` are present).
 
 ---
 
@@ -75,7 +75,7 @@ Master catalog of every optimization feature declared in [`FeatureRegistry.java`
 
 ---
 
-## D6 — Entities, Block Entities & Particles (`16` features)
+## D6 — Entities, Block Entities & Particles (`15` features)
 
 | Feature ID | Risk | RFC | Env | Mixins | Conditions / Dependencies | Summary |
 |---|---|---|---|---:|---|---|
@@ -94,7 +94,6 @@ Master catalog of every optimization feature declared in [`FeatureRegistry.java`
 | [`compat.fabric.block_model_fast_path`](Opt-Entities-and-Particles#compatfabricblock_model_fast_path) | `R3` | `RFC-014` | Client | `4` | `requires`: `fabric-renderer-api-v1` (`>=18.0.0 <19.0.0`) | Pure-vanilla `BlockStateModel` fast path bypassing per-frame FRAPI `MutableMeshImpl` allocation |
 | [`compat.sodium.multi_quad_batch`](Opt-Entities-and-Particles#compatsodiummulti_quad_batch) | `R3` | `RFC-015` | Client | `3` | `requires`: `sodium` (`>=0.9.0 <0.10.0`) · `dependsOn`: `render.direct_buffer_access`, `compat.sodium.baked_model_encoder` | 3-axis cardinal normal reuse and hoisted-matrix multi-quad direct emission for entities, items, and block models |
 | [`render.entity_pose_and_normal_fastpath`](Opt-Entities-and-Particles#renderentity_pose_and_normal_fastpath) | `R3` | `V5-RFC-013` | Client | `4` | — | Direct trusted normal solver, C2-inlined cuboid emitter, per-frame sprite-active dedup, 2-axis `Z=0` rotation, item AABB cache, and consecutive `VertexConsumer` reuse |
-| [`render.entity_gpu_part_instancing`](Opt-Entities-and-Particles#renderentity_gpu_part_instancing) | `R5` | `V5-RFC-015` | Client | `4` | Vulkan-only; yields to Iris shaders, custom entity core shaders, and OpenGL | Hardware-instanced `ModelPart` rendering using RenderPearl dual-binding `VertexFormat` (`24 B` static part atlas + `64 B/instance` transforms) with `OnDiskCrashSentinel` and `SwitchPoint` breaker |
 
 ---
 

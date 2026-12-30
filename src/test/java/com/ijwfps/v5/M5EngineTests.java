@@ -1,7 +1,6 @@
 package com.ijwfps.v5;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,21 +9,12 @@ import com.ijwfps.core.render.CardinalNormalCache;
 import com.ijwfps.core.render.FastMatrixRotate;
 import com.ijwfps.core.render.SodiumEntityCuboidBatchEmitter;
 import com.ijwfps.engine.entity.EntityCacheLifecycle;
-import com.ijwfps.engine.entity.EntityGpuInstancer;
-import com.ijwfps.engine.entity.InstancedEntityPipelines;
 import com.ijwfps.engine.entity.ItemBoundingBoxCache;
-import com.ijwfps.engine.entity.StaticPartMeshAtlas;
 import com.ijwfps.registry.ExternalOverrideReader;
 import com.ijwfps.registry.FeatureRegistry;
 import com.ijwfps.registry.FeatureResolver;
 import com.ijwfps.registry.ModEnvironment;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Random;
@@ -254,85 +244,15 @@ final class M5EngineTests {
     }
 
     @Test
-    void rfc015InstancedFormatsAndBinaryPackersMatchSpecExact() {
-        assertEquals(24, InstancedEntityPipelines.MODEL_PART_VERTEX_FORMAT.getVertexSize());
-        assertEquals(0, InstancedEntityPipelines.MODEL_PART_VERTEX_FORMAT.getStepRate());
-        assertEquals(
-                3,
-                InstancedEntityPipelines.MODEL_PART_VERTEX_FORMAT.getElements().size());
-
-        assertEquals(64, InstancedEntityPipelines.INSTANCE_VERTEX_FORMAT.getVertexSize());
-        assertEquals(1, InstancedEntityPipelines.INSTANCE_VERTEX_FORMAT.getStepRate());
-        assertEquals(
-                7, InstancedEntityPipelines.INSTANCE_VERTEX_FORMAT.getElements().size());
-
-        // ARGB 0xAARRGGBB -> ABGR 0xAABBGGRR
-        assertEquals(0xFF332211, EntityGpuInstancer.argbToAbgr(0xFF112233));
-        assertEquals(0x8000FF44, EntityGpuInstancer.argbToAbgr(0x8044FF00));
-        assertEquals(0xFFFFFFFF, EntityGpuInstancer.argbToAbgr(0xFFFFFFFF));
-
-        // SNORM8 normal packing
-        assertEquals(0x0000007F, StaticPartMeshAtlas.packNormalSnorm8(1.0F, 0.0F, 0.0F));
-        assertEquals(0x00007F00, StaticPartMeshAtlas.packNormalSnorm8(0.0F, 1.0F, 0.0F));
-        assertEquals(0x007F0000, StaticPartMeshAtlas.packNormalSnorm8(0.0F, 0.0F, 1.0F));
-        assertEquals(0x00008100, StaticPartMeshAtlas.packNormalSnorm8(0.0F, -1.0F, 0.0F));
-
-        // Reverse-Z DepthStencilState.DEFAULT (GREATER_THAN_OR_EQUAL, writeDepth=true) MUST be accepted!
-        RenderPipeline opaqueEntity = RenderPipeline.builder()
-                .withLocation("pipeline/test_entity_cutout")
-                .withVertexShader("core/entity")
-                .withFragmentShader("core/entity")
-                .withVertexBinding(0, DefaultVertexFormat.ENTITY)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
-                .withColorTargetState(ColorTargetState.DEFAULT)
-                .withDepthStencilState(DepthStencilState.DEFAULT)
-                .withShaderDefine("ALPHA_CUTOUT", 0.1F)
-                .build();
-        RenderPipeline instTwin = InstancedEntityPipelines.getOrCreateInstanced(opaqueEntity);
-        assertNotNull(instTwin, "Reverse-Z DepthStencilState.DEFAULT entity pipeline must produce an instanced twin");
-        assertEquals(InstancedEntityPipelines.MODEL_PART_VERTEX_FORMAT, instTwin.getVertexFormatBinding(0));
-        assertEquals(InstancedEntityPipelines.INSTANCE_VERTEX_FORMAT, instTwin.getVertexFormatBinding(1));
-        assertEquals(
-                InstancedEntityPipelines.INSTANCED_ENTITY_VSH,
-                instTwin.getShaders().get(com.mojang.renderpearl.api.pipeline.ShaderType.VERTEX));
-
-        // Coplanar EQUAL overlay & non-depth-writing pipelines MUST be rejected
-        RenderPipeline equalOverlay = RenderPipeline.builder()
-                .withLocation("pipeline/test_armor_decal")
-                .withVertexShader("core/entity")
-                .withFragmentShader("core/entity")
-                .withVertexBinding(0, DefaultVertexFormat.ENTITY)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
-                .withColorTargetState(ColorTargetState.DEFAULT)
-                .withDepthStencilState(new DepthStencilState(CompareOp.EQUAL, false))
-                .build();
-        assertNull(InstancedEntityPipelines.getOrCreateInstanced(equalOverlay));
-
-        RenderPipeline noDepthWrite = RenderPipeline.builder()
-                .withLocation("pipeline/test_eyes")
-                .withVertexShader("core/entity")
-                .withFragmentShader("core/entity")
-                .withVertexBinding(0, DefaultVertexFormat.ENTITY)
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
-                .withColorTargetState(ColorTargetState.DEFAULT)
-                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
-                .build();
-        assertNull(InstancedEntityPipelines.getOrCreateInstanced(noDepthWrite));
-        InstancedEntityPipelines.clearCache();
-    }
-
-    @Test
     void m5FeaturesResolveCleanlyOnVanillaAndModdedStacks() {
         ModEnvironment vanilla = ModEnvironment.ofVersions(Map.of());
         FeatureResolver.ResolutionResult vanillaRes = FeatureResolver.resolve(
                 FeatureRegistry.all(), vanilla, ExternalOverrideReader.OverrideSet.EMPTY, (id, dom) -> false);
         assertTrue(vanillaRes.isFeatureEnabled("render.entity_pose_and_normal_fastpath"));
-        assertTrue(vanillaRes.isFeatureEnabled("render.entity_gpu_part_instancing"));
 
         ModEnvironment modded = ModEnvironment.ofVersions(Map.of("sodium", "0.9.4+mc26.4"));
         FeatureResolver.ResolutionResult moddedRes = FeatureResolver.resolve(
                 FeatureRegistry.all(), modded, ExternalOverrideReader.OverrideSet.EMPTY, (id, dom) -> false);
         assertTrue(moddedRes.isFeatureEnabled("render.entity_pose_and_normal_fastpath"));
-        assertTrue(moddedRes.isFeatureEnabled("render.entity_gpu_part_instancing"));
     }
 }

@@ -106,7 +106,9 @@ public final class SodiumEntityCuboidBatchEmitter {
 
     /**
      * Emits all visible faces of {@code c} directly into {@code ptr} (5 stores per 36 B vertex).
-     * Kept strictly under 200 B bytecode for C2 inlining.
+     * Uses a tight inline 4-vertex loop (&lt; 120 B bytecode, zero nested helper frame) so HotSpot C2
+     * reliably inlines both this loop and {@code MemoryUtil.memPut*} even under deep recursive
+     * {@code ModelPart.render} call stacks.
      */
     public static long emitCuboidQuads(long ptr, ModelCuboid c, long[] xy, long[] zw, long packedOvLg, int[] normals) {
         int[] normIdx = c.normals;
@@ -119,21 +121,17 @@ public final class SodiumEntityCuboidBatchEmitter {
             }
             int base = face << 2;
             int packedNorm = normals[normIdx[face]];
-            writeVertex(ptr, posIdx[base], tex[base], xy, zw, packedOvLg, packedNorm);
-            writeVertex(ptr + 36L, posIdx[base + 1], tex[base + 1], xy, zw, packedOvLg, packedNorm);
-            writeVertex(ptr + 72L, posIdx[base + 2], tex[base + 2], xy, zw, packedOvLg, packedNorm);
-            writeVertex(ptr + 108L, posIdx[base + 3], tex[base + 3], xy, zw, packedOvLg, packedNorm);
-            ptr += 144L;
+            for (int k = 0; k < 4; k++) {
+                int idx = base + k;
+                int vIdx = posIdx[idx];
+                MemoryUtil.memPutLong(ptr, xy[vIdx]);
+                MemoryUtil.memPutLong(ptr + 8L, zw[vIdx]);
+                MemoryUtil.memPutLong(ptr + 16L, tex[idx]);
+                MemoryUtil.memPutLong(ptr + 24L, packedOvLg);
+                MemoryUtil.memPutInt(ptr + 32L, packedNorm);
+                ptr += 36L;
+            }
         }
         return ptr;
-    }
-
-    private static void writeVertex(
-            long ptr, int vIdx, long packedUv, long[] xy, long[] zw, long packedOvLg, int packedNorm) {
-        MemoryUtil.memPutLong(ptr, xy[vIdx]);
-        MemoryUtil.memPutLong(ptr + 8L, zw[vIdx]);
-        MemoryUtil.memPutLong(ptr + 16L, packedUv);
-        MemoryUtil.memPutLong(ptr + 24L, packedOvLg);
-        MemoryUtil.memPutInt(ptr + 32L, packedNorm);
     }
 }

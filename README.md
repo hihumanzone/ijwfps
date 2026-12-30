@@ -13,7 +13,7 @@
 
 > **Note on AI use:** Almost all of the code in this project was written with AI. Humans defined the goals and design, reviewed the code between sessions, and studied the project thoroughly. Every change and addition was benchmarked and tested to confirm that it improves performance without side effects, including parity checks against vanilla. This is not blind AI output — the mod was built with real effort and care, using AI as a tool to make something good.
 
-To see how **IJWFPS** improves performance—including technical deep-dives on all 80 optimizations, compatibility, full multi-tier benchmarks, building from source, and licensing—visit the **[IJWFPS Wiki](https://github.com/hihumanzone/ijwfps/wiki)**.
+To see how **IJWFPS** improves performance—including technical deep-dives on all 79 optimizations, compatibility, full multi-tier benchmarks, building from source, and licensing—visit the **[IJWFPS Wiki](https://github.com/hihumanzone/ijwfps/wiki)**.
 
 ---
 
@@ -34,7 +34,7 @@ To see how **IJWFPS** improves performance—including technical deep-dives on a
 | `Fabric API 0.170.1` | `Fabric API 0.170.1` |
 | `Fast IP Ping 1.0.13` | `Fast IP Ping 1.0.13` |
 | `FerriteCore 9.0.0` | `FerriteCore 9.0.0` |
-| — | **`I Just Want FPS (IJWFPS) 5.0.0`** *(added)* |
+| — | **`I Just Want FPS (IJWFPS) 5.0.1`** *(added)* |
 | `ImmediatelyFast 1.18.1` | `ImmediatelyFast 1.18.1` |
 | `Iris 1.12.5` | `Iris 1.12.5` |
 | `Lithium 0.27.1` | `Lithium 0.27.1` |
@@ -44,18 +44,18 @@ To see how **IJWFPS** improves performance—including technical deep-dives on a
 | `Sodium Extra 0.9.10` | `Sodium Extra 0.9.10` |
 | `Sodium 0.9.4` | `Sodium 0.9.4` |
 
-### Benchmarks (`IJWFPS 5.0.0`)
+### Benchmarks (`IJWFPS 5.0.1`)
 
-Measured across randomized paired cold-start trials on the `17`-mod test stack above using Minecraft `26.4.1`'s official `ZGC` runtime and default settings. Full millisecond tables, `4.0.0 → 5.0.0` comparisons, low-end `4`-core iGPU (`ZGC` & `G1`) data, vanilla baselines, and 2-hour endurance soak results are on the **[Benchmarks & Methodology](https://github.com/hihumanzone/ijwfps/wiki/Benchmarks-and-Methodology)** wiki page.
+Measured across randomized paired cold-start trials on the `17`-mod test stack above using Minecraft `26.4.1`'s official `ZGC` runtime and default settings. Full millisecond tables, `4.0.0 → 5.0.1` comparisons, low-end `4`-core iGPU (`ZGC` & `G1`) data, vanilla baselines, and 2-hour endurance soak results are on the **[Benchmarks & Methodology](https://github.com/hihumanzone/ijwfps/wiki/Benchmarks-and-Methodology)** wiki page.
 
-| Workload | Without IJWFPS | With IJWFPS `5.0.0` | Improvement |
+| Workload | Without IJWFPS | With IJWFPS `5.0.1` | Improvement |
 |---|---:|---:|---:|
 | **Dense Text & F3 HUD** *(RTX 5070)* | `154.8 FPS` (`6.46 ms`) | **`626.8 FPS`** (`1.60 ms`) | **`-75.3%` frame time (`4.0×` FPS)** |
-| **Dense Entities** *(RTX 5070)* | `276.9 FPS` (`3.61 ms`) | **`667.4 FPS`** (`1.50 ms`) | **`-58.5%` frame time (`2.4×` FPS)** |
-| **Dense Base Draw** *(RTX 5070)* | `636.9 FPS` (`1.57 ms`) | **`1,171.4 FPS`** (`0.85 ms`) | **`-45.6%` frame time (`1.8×` FPS)** |
-| **Active Particles** *(RTX 5070)* | `1,064.2 FPS` (`0.94 ms`) | **`1,637.2 FPS`** (`0.61 ms`) | **`-35.0%` frame time (`1.5×` FPS)** |
+| **Dense Entities** *(RTX 5070)* | `308.1 FPS` (`3.25 ms`) | **`570.0 FPS`** (`1.75 ms`) | **`-46.0%` frame time (`1.85×` FPS)** |
+| **Dense Base Draw** *(RTX 5070)* | `703.1 FPS` (`1.42 ms`) | **`1,043.6 FPS`** (`0.96 ms`) | **`-32.6%` frame time (`1.48×` FPS)** |
+| **Active Particles** *(RTX 5070)* | `1,064.2 FPS` (`0.94 ms`) | **`1,637.2 FPS`** (`0.61 ms`) | **`-35.0%` frame time (`1.54×` FPS)** |
 | **Low-End Text & F3** *(4 E-cores, iGPU, 2 GB)* | `103.8 FPS` (`P99 25.2 ms`) | **`189.6 FPS`** (`P99 9.9 ms`) | **`-45.3%` frame time · `-96%` hitches** |
-| **Low-End Entities** *(4 E-cores, iGPU, 2 GB)* | `124.2 FPS` (`P99 17.5 ms`) | **`146.9 FPS`** (`P99 12.6 ms`) | **`-15.5%` frame time · `-78%` hitches** |
+| **Low-End Entities** *(4 E-cores, iGPU, 2 GB)* | `127.3 FPS` (`P99 15.8 ms`) | **`140.5 FPS`** (`P99 13.1 ms`) | **`-9.4%` frame time · `-67%` hitches** |
 | **Resource Reload (`F3 + T`)** *(4 E-cores)* | `1,235.0 ms` | **`999.8 ms`** | **`-19.0%` reload time** |
 | **Server Entity AI** *(MSPT)* | `20.22 ms` | **`17.62 ms`** | **`-12.9%` MSPT** |
 | **World Generation** *(per chunk)* | `16.00 ms` | **`13.99 ms`** | **`-12.6%` `ms/chunk`** |

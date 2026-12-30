@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Zero-dependency invalidation and per-frame epoch hub for Milestone M5 entity systems
- * ({@code V5-RFC-013}, {@code V5-RFC-015}).
+ * ({@code V5-RFC-013}).
  *
  * <p>Avoids importing Sodium or Vulkan classes from vanilla-compatible lifecycle mixins so
  * vanilla-only and OpenGL fallback modes never trigger {@code NoClassDefFoundError}.
