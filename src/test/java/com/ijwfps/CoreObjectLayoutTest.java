@@ -8,10 +8,14 @@ import com.ijwfps.core.collections.IjwfpsSmallTagMap;
 import com.ijwfps.core.collections.SingleItemIterator;
 import com.ijwfps.core.vulkan.DescriptorScratch;
 import com.ijwfps.core.vulkan.SurfaceBlitScratch;
+import com.sun.management.HotSpotDiagnosticMXBean;
+import java.lang.management.ManagementFactory;
+import java.util.SortedSet;
 import net.minecraft.client.renderer.chunk.VisibilitySet;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.Test;
 import org.openjdk.jol.info.ClassLayout;
+import org.openjdk.jol.info.FieldLayout;
 
 /**
  * Verifies compact object footprints for hot Layer-1 and Minecraft data structures under BOTH
@@ -19,6 +23,43 @@ import org.openjdk.jol.info.ClassLayout;
  * ({@code testZgc}) using OpenJDK JOL.
  */
 final class CoreObjectLayoutTest {
+
+    /**
+     * Computes exact HotSpot instance size from real {@code Unsafe.objectFieldOffset} field layouts
+     * aligned to the JVM's true {@code ObjectAlignmentInBytes} VM option.
+     *
+     * <p>JOL 0.17's {@code VMOptions.pollObjectAlignment()} only queries {@code ObjectAlignmentInBytes}
+     * when {@code UseCompressedOops} is true. Under Generational ZGC ({@code UseCompressedOops=false}),
+     * JOL 0.17 falls back to {@code HotspotUnsafe.guessAlignment()}, which computes GCD over raw
+     * 64-bit colored ZGC pointers and can produce bogus alignments (e.g. 64B or 65536B) on Linux.
+     */
+    private static long exactInstanceSize(Class<?> clazz, long objectAlignment) {
+        ClassLayout layout = ClassLayout.parseClass(clazz);
+        SortedSet<FieldLayout> fields = layout.fields();
+        long end = layout.headerSize();
+        if (!fields.isEmpty()) {
+            FieldLayout last = fields.last();
+            end = last.offset() + last.size();
+        }
+        return (end + objectAlignment - 1L) & ~(objectAlignment - 1L);
+    }
+
+    private static long queryObjectAlignmentBytes() {
+        try {
+            HotSpotDiagnosticMXBean diag = ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class);
+            if (diag != null) {
+                String val = diag.getVMOption("ObjectAlignmentInBytes").getValue();
+                long parsed = Long.parseLong(val);
+                if (parsed >= 8L && (parsed & (parsed - 1L)) == 0L) {
+                    return parsed;
+                }
+            }
+        } catch (Throwable ignored) {
+            // Fall back to standard HotSpot 8-byte alignment
+        }
+        return 8L;
+    }
+
     @Test
     void coreDataStructuresMaintainCompactInstanceSizesAcrossG1AndZgc() {
         HardwareProfile jvm = HardwareProfile.probeJvmOnly();
@@ -30,18 +71,20 @@ final class CoreObjectLayoutTest {
             assertEquals(HardwareProfile.GcKind.G1, jvm.gcKind(), "test must run under G1GC");
         }
 
-        long smallMapBytes = ClassLayout.parseClass(IjwfpsSmallTagMap.class).instanceSize();
-        long singleIterBytes = ClassLayout.parseClass(SingleItemIterator.class).instanceSize();
-        long descScratchBytes = ClassLayout.parseClass(DescriptorScratch.class).instanceSize();
-        long blitScratchBytes = ClassLayout.parseClass(SurfaceBlitScratch.class).instanceSize();
-        long visSetBytes = ClassLayout.parseClass(VisibilitySet.class).instanceSize();
-        long blockStateBytes = ClassLayout.parseClass(BlockState.class).instanceSize();
+        long align = queryObjectAlignmentBytes();
+        long smallMapBytes = exactInstanceSize(IjwfpsSmallTagMap.class, align);
+        long singleIterBytes = exactInstanceSize(SingleItemIterator.class, align);
+        long descScratchBytes = exactInstanceSize(DescriptorScratch.class, align);
+        long blitScratchBytes = exactInstanceSize(SurfaceBlitScratch.class, align);
+        long visSetBytes = exactInstanceSize(VisibilitySet.class, align);
+        long blockStateBytes = exactInstanceSize(BlockState.class, align);
 
         System.out.printf(
-                "[Dual-GC JOL] gc=%s compactHeaders=%s | IjwfpsSmallTagMap=%dB SingleItemIterator=%dB "
+                "[Dual-GC JOL] gc=%s compactHeaders=%s align=%dB | IjwfpsSmallTagMap=%dB SingleItemIterator=%dB "
                         + "DescriptorScratch=%dB SurfaceBlitScratch=%dB VisibilitySet=%dB BlockState=%dB%n",
                 jvm.gcKind(),
                 jvm.compactObjectHeaders(),
+                align,
                 smallMapBytes,
                 singleIterBytes,
                 descScratchBytes,

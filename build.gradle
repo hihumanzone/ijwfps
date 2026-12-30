@@ -107,6 +107,7 @@ def configureIjwfpsTestProps = { Test t ->
     }
     t.testLogging {
         events 'passed', 'skipped', 'failed'
+        exceptionFormat = 'full'
     }
     t.systemProperty 'ijwfps.mainClassesDir', sourceSets.main.output.classesDirs.asPath
     t.systemProperty 'ijwfps.prodJarPath', tasks.named('jar').get().archiveFile.get().asFile.absolutePath
