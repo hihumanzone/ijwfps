@@ -24,7 +24,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run full Dual-GC check (G1 + ZGC + JOL + Bytecode/Finality + Seeded-Fault + SpotBugs + Spotless + WikiSync)
-        run: ./gradlew check --no-daemon --console=plain
+        run: |
+          chmod +x gradlew
+          ./gradlew check --no-daemon --console=plain
 
       - name: Upload V5 Bytecode Size Ledger
         if: always()
@@ -50,4 +52,6 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run JCStress weak-memory checks on ARM64
-        run: ./gradlew jcstress -PjcstressMode=quick -PjcstressForks=1 -PjcstressIterations=3 --no-daemon --console=plain
+        run: |
+          chmod +x gradlew
+          ./gradlew jcstress -PjcstressMode=quick -PjcstressForks=1 -PjcstressIterations=3 --no-daemon --console=plain
