@@ -403,3 +403,38 @@ Baseline JEP 520 measured **`69,600,930` calls/3s** to `DataLayerStorageMap.getL
 - **M4 S1 `MethodTiming` / JFR:** `BlockLightEngine.propagateIncrease` **`-33.3%`** (`0.30 → 0.20 µs`), `SkyLightEngine.propagateIncrease` **`2.0×` faster** (`0.20 → 0.10 µs`), **`-57.5%`** `getStoredLevel` calls, **`-56%`** `DataLayerStorageMap.getLayer` CPU samples.
 - **M4 Isolated LOO (`M4_GATE4_REPORT.md`, `W10_lighting`):** **`711.25 → 674.07 ms` (`+5.23%` light update speedup)**.
 - **Final V4 Release (`W10_lighting`, `n = 5`, `STACK_NO_IJW → STACK_V4`):** **`705.4 → 672.0 ms` (`-4.7% [+2.8%, +6.7%]`, `WIN_99` vs. Stack; `-7.6%` vs. Vanilla `727.5 ms`)**.
+
+---
+
+## `light.incremental_paged_storage`
+
+> **Quick Summary (Plain English):** Replaces full-map `Long2ObjectOpenHashMap.clone()` copies in `LayerLightSectionStorage.swapSectionMap()` with a persistent 2-level Copy-on-Write `4×4×4` paged map so light snapshots only copy the few modified regions instead of all ~13,000 loaded sections.
+
+| Property | Value |
+|---|---|
+| **Feature ID** | `light.incremental_paged_storage` |
+| **Domain / Risk Band** | `D10` (`d10`) · `R3` (**`V5-RFC-003`**, V5 Milestone M2) |
+| **Environment** | Common (Client + Server) |
+| **Companion Conditions** | Always active |
+| **Dependencies (`dependsOn`)** | [`lighting.propagation_fast_path`](#lightingpropagation_fast_path) |
+
+### How Vanilla Behaves
+Whenever any light section changes, `LayerLightSectionStorage.swapSectionMap()` calls `updatingSectionData.copy()`, cloning the entire `Long2ObjectOpenHashMap<DataLayer>` (`~512 KiB` at render distance 12) for both Block and Sky light engines.
+
+### Why That Is Slow
+In `W7_flight` and static worlds, only `0.06%–0.53%` of light sections change per swap, yet cloning the full hash table `63–108` times per second allocates `1.1–4.0 GiB` every 15 seconds.
+
+### How IJWFPS Improves It
+Stores light sections in `PagedCowLongMap<DataLayer>`, partitioning `SectionPos` keys bijectively into `4×4×4` (`64`-slot) leaf pages. `snapshot()` advances the writer epoch in `O(1)` (zero array copies), and subsequent mutations COW-clone only the small root table once per epoch and only the touched `512 B` leaf pages.
+
+<details>
+<summary><strong>Technical Depth: Code References, Invariants &amp; Parity Guards</strong></summary>
+
+- **Mixins:**
+  - [`src/main/java/com/ijwfps/mixin/d10_world/incremental_paged_light/DataLayerStorageMapPagedMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d10_world/incremental_paged_light/DataLayerStorageMapPagedMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d10_world/incremental_paged_light/BlockLightMapCopyPagedMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d10_world/incremental_paged_light/BlockLightMapCopyPagedMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d10_world/incremental_paged_light/SkyLightMapCopyPagedMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d10_world/incremental_paged_light/SkyLightMapCopyPagedMixin.java)
+- **Core Structure:** [`src/main/java/com/ijwfps/core/v5/PagedCowLongMap.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/core/v5/PagedCowLongMap.java).
+- **Covering Tests:** [`src/test/java/com/ijwfps/v5/M2MemoryAndZgcTest.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/test/java/com/ijwfps/v5/M2MemoryAndZgcTest.java), [`src/jcstress/java/com/ijwfps/jcstress/PagedCowLongMapJcstressTest.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/jcstress/java/com/ijwfps/jcstress/PagedCowLongMapJcstressTest.java).
+
+</details>

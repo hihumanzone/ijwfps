@@ -57,7 +57,7 @@ final class FeatureFilterHook {
             return List.of();
         }
         List<String> out = new ArrayList<>();
-        for (String tok : raw.split(",")) {
+        for (String tok : raw.split("[,;|]")) {
             String trimmed = tok.trim();
             if (!trimmed.isEmpty()) {
                 out.add(trimmed);

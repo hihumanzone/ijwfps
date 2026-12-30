@@ -277,3 +277,71 @@ Pools up to `512` `TrackingItemStackRenderState` objects inside [`IjwfpsRenderFr
 ### Measured Impact
 - **M1 Isolated LOO (`M1_GATE4_REPORT.md`, `W4_gui_tooltip`):** Render allocations **`321.7 → 293.3 MiB/s` (`-8.8%`)**, `1%` low `216.2 → 220.6` (`+2.0%`).
 - **M1 Gate 4 (`W4_gui_tooltip`, `n = 5`, `STACK_350 → STACK_V4`):** Contributed to `1%` low `+16.7%` (`200.1 → 233.5`), CO-p99 `-20.7%`, and render allocations `-23.6%`.
+
+---
+
+## `render.text_pass_uninterleave`
+
+> **Quick Summary (Plain English):** Emits all glowing sign outlines first and all foreground glyphs second when draw reordering is active, stopping glowing signs from repeatedly reopening vertex buffers and keeping zero-copy Vulkan staging active on 100% of frames.
+
+| Property | Value |
+|---|---|
+| **Feature ID** | `render.text_pass_uninterleave` |
+| **Domain / Risk Band** | `D7` (`d7`) · `R2` (**`V5-RFC-007`**, V5 Milestone M3) |
+| **Environment** | Client only |
+| **Companion Conditions** | Auto-bypasses when an Iris shader pack is active or `Group.canReorder` is false |
+| **Dependencies (`dependsOn`)** | [`ui.text_outline_single_pass`](#uitext_outline_single_pass) |
+
+### How Vanilla Behaves
+Each glowing sign line alternates `Font.DisplayMode.NORMAL` (8× outline) and `Font.DisplayMode.POLYGON_OFFSET` (foreground) inside `TextFeatureRenderer.buildGroup`. When `Group.canReorder` is true, `Group.getOrAddDraw` merges all `NORMAL` submits into Draw 0 and all `POLYGON_OFFSET` submits into Draw 1, reopening Draw 0 and Draw 1 on every single sign line.
+
+### Why That Is Slow
+Reopening Draw 0 on sign line 2 produces `slices.size() > 1` inside `StagedVertexBuffer`, tripping `RFC-040` zero-copy staging's exponential backoff (`240 → 3,600` frames) and forcing `StagedVertexBuffer.uploadDrawsToBuffers` to compact and `memCopy` megabytes of text vertices every frame (`10–14%` of Render-thread self-CPU on `W4_text_f3`).
+
+### How IJWFPS Improves It
+When `Group.canReorder == true` and no Iris shader pack is active, `TextFeatureBatchUninterleaver` emits contiguous runs of glowing `Content.Text` submits in two passes (all `NORMAL` outlines, then all `POLYGON_OFFSET` foregrounds + effects), collapsing hundreds of reopened slices into 2 contiguous slices with 100% Class-B draw-stream and Class-C pixel parity.
+
+<details>
+<summary><strong>Technical Depth: Code References, Invariants &amp; Parity Guards</strong></summary>
+
+- **Mixins:**
+  - [`src/main/java/com/ijwfps/mixin/d7_ui/text_pass_uninterleave/RenderTypeGroupReorderAccessMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d7_ui/text_pass_uninterleave/RenderTypeGroupReorderAccessMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d7_ui/text_pass_uninterleave/RenderTypeFeatureRendererAccessMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d7_ui/text_pass_uninterleave/RenderTypeFeatureRendererAccessMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d7_ui/text_pass_uninterleave/TextFeatureUninterleaveMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d7_ui/text_pass_uninterleave/TextFeatureUninterleaveMixin.java)
+- **Core & Bridges:** [`TextFeatureBatchUninterleaver.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/core/render/TextFeatureBatchUninterleaver.java), [`IjwfpsRenderGroupAccess.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/bridge/v5/IjwfpsRenderGroupAccess.java), [`IjwfpsRenderTypeRendererAccess.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/bridge/v5/IjwfpsRenderTypeRendererAccess.java), [`IrisShaderStateBridge.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/bridge/v5/IrisShaderStateBridge.java).
+
+</details>
+
+---
+
+## `render.retained_sign_text_geometry`
+
+> **Quick Summary (Plain English):** Caches pre-shaped local-space glyph quad arrays for immutable 3D world signs and text so static signs skip string decoding, font lookups, and 8× outline layout every frame, with automatic invalidation on font, atlas, option, and world changes.
+
+| Property | Value |
+|---|---|
+| **Feature ID** | `render.retained_sign_text_geometry` |
+| **Domain / Risk Band** | `D7` (`d7`) · `R4` (**`V5-RFC-008`**, V5 Milestone M3) |
+| **Environment** | Client only |
+| **Companion Conditions** | Always active; auto-rejects custom mutable `FormattedCharSequence`, `§k`, custom glyphs, and custom `VertexConsumer`s |
+| **Dependencies (`dependsOn`)** | [`ui.text_outline_single_pass`](#uitext_outline_single_pass) |
+
+### How Vanilla Behaves
+Every frame, Minecraft re-decodes every visible sign line, looks up every glyph in `FontSet`, and recomputes all 8 outline offsets (`~64,800` quads/frame on a 100-sign wall) even though sign text has `Δ/N = 0.00%` frame-to-frame change rate.
+
+### Why That Is Slow
+Rebuilding unchanged local-space glyph quads burns `16–18%` of Render-thread self-CPU on dense sign scenes (`W4_text_f3`), chasing `BakedSheetGlyph` object pointers (ZGC load barriers) and recomputing identical local offsets thousands of times per frame.
+
+### How IJWFPS Improves It
+`RetainedTextQuadCache` caches immutable compact local-space glyph geometry per vanilla `FormattedCharSequence` line (bounded at `2,048` entries, zero off-heap native memory). For standard planar uniform-height lines (99%+ of vanilla signs), a single interleaved `float[glyphCount * 6]` array (`24 B/glyph`, ~150 KiB total for 100 signs — L2-cache resident on every CPU) drives BOTH the 8× outline pass and the 1× foreground pass at full speed whether the camera is stationary or moving, hoisting line-constant Y transforms out of the character loop and fusing `(light, abgr)` into 64-bit stores with compile-time-verified 100% IEEE-754 bit-exact output. Complex lines (bold, italic, shadows, effects, fractional custom fonts, or multi-sheet Unicode) emit through exact pre-shaped `QuadBatch` primitive arrays. Invalidates completely on every `FontTexture` init/close, `FontManager` reload/option change/close, and client level transition.
+
+<details>
+<summary><strong>Technical Depth: Code References, Invariants &amp; Parity Guards</strong></summary>
+
+- **Mixins:**
+  - [`src/main/java/com/ijwfps/mixin/d7_ui/retained_sign_text/FontTextureEpochMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d7_ui/retained_sign_text/FontTextureEpochMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d7_ui/retained_sign_text/FontManagerEpochMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d7_ui/retained_sign_text/FontManagerEpochMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d7_ui/retained_sign_text/MinecraftTextCacheResetMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d7_ui/retained_sign_text/MinecraftTextCacheResetMixin.java)
+- **Engine:** [`src/main/java/com/ijwfps/engine/text/RetainedTextQuadCache.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/engine/text/RetainedTextQuadCache.java) (guarded by `SwitchPointCircuitBreaker`).
+
+</details>

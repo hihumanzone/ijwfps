@@ -3,6 +3,8 @@ plugins {
     id 'net.fabricmc.fabric-loom' version "${loom_version}"
     id 'com.github.spotbugs' version '6.5.15'
     id 'com.diffplug.spotless' version '8.12.0'
+    id 'org.pastalab.fray.gradle' version '0.9.3'
+    id 'io.github.reyerizo.gradle.jcstress' version '1.0.0'
 }
 
 version = project.mod_version
@@ -52,12 +54,16 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation 'net.jqwik:jqwik:1.9.3'
     testImplementation 'org.openjdk.jol:jol-core:0.17'
+    testImplementation 'org.pastalab.fray:fray-junit:0.9.3'
     testImplementation("maven.modrinth:sodium:mc26.4-0.9.4-fabric") { transitive = false }
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     jmhImplementation 'org.openjdk.jmh:jmh-core:1.37'
     jmhAnnotationProcessor 'org.openjdk.jmh:jmh-generator-annprocess:1.37'
     jmhImplementation 'org.openjdk.jol:jol-core:0.17'
+
+    jcstressImplementation 'org.openjdk.jcstress:jcstress-core:0.16'
+    jcstressAnnotationProcessor 'org.openjdk.jcstress:jcstress-core:0.16'
 }
 
 loom {
@@ -94,15 +100,66 @@ processResources {
     }
 }
 
-test {
-    useJUnitPlatform {
+def configureIjwfpsTestProps = { Test t ->
+    t.useJUnitPlatform {
         includeEngines 'junit-jupiter', 'jqwik'
+        excludeTags 'fray'
     }
-    testLogging {
+    t.testLogging {
         events 'passed', 'skipped', 'failed'
     }
-    systemProperty 'ijwfps.mainClassesDir', sourceSets.main.output.classesDirs.asPath
-    systemProperty 'ijwfps.prodJarPath', tasks.named('jar').get().archiveFile.get().asFile.absolutePath
+    t.systemProperty 'ijwfps.mainClassesDir', sourceSets.main.output.classesDirs.asPath
+    t.systemProperty 'ijwfps.prodJarPath', tasks.named('jar').get().archiveFile.get().asFile.absolutePath
+    t.systemProperty 'ijwfps.accessWidenerPath', file('src/main/resources/ijwfps.accesswidener').absolutePath
+    t.doFirst {
+        def mcJar = sourceSets.main.compileClasspath.files.find {
+            it.name.startsWith('minecraft-merged') && it.name.endsWith('.jar') && !it.name.contains('-sources')
+        }
+        if (mcJar != null) {
+            t.systemProperty 'ijwfps.mcJarPath', mcJar.absolutePath
+        }
+    }
+}
+
+test {
+    configureIjwfpsTestProps(delegate)
+    jvmArgs '-XX:+UseG1GC', '-Xmx2G'
+    systemProperty 'ijwfps.gcProfile', 'G1_LEGACY'
+}
+
+tasks.register('testZgc', Test) {
+    group = 'verification'
+    description = 'Runs JUnit 5 + jqwik + JOL tests under Mojang official Java 25 ZGC + CompactObjectHeaders flags.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    shouldRunAfter tasks.named('test')
+    configureIjwfpsTestProps(delegate)
+    jvmArgs '-XX:+UseZGC', '-XX:+UseCompactObjectHeaders', '-XX:+AlwaysPreTouch', '-XX:+UseStringDeduplication', '-Xmx2G'
+    systemProperty 'ijwfps.gcProfile', 'ZGC_OFFICIAL'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('testZgc')
+}
+
+afterEvaluate {
+    tasks.matching { it.name == 'frayTest' }.configureEach { Test t ->
+        t.useJUnitPlatform { opts ->
+            opts.includeEngines = ['junit-jupiter'] as Set
+            opts.excludeTags = [] as Set
+            opts.includeTags = ['fray'] as Set
+        }
+        t.testLogging {
+            events 'passed', 'skipped', 'failed'
+            showStandardStreams = true
+        }
+    }
+}
+
+jcstress {
+    mode = project.findProperty('jcstressMode')?.toString() ?: 'quick'
+    forks = project.findProperty('jcstressForks')?.toString() ?: '1'
+    iterations = project.findProperty('jcstressIterations')?.toString() ?: '3'
 }
 
 jar {
@@ -127,11 +184,14 @@ tasks.register('benchJar', Jar) {
 
 tasks.register('jmh', JavaExec) {
     group = 'verification'
-    description = 'Runs OpenJDK JMH microbenchmarks from src/jmh (Stage S0 screening).'
+    description = 'Runs OpenJDK JMH microbenchmarks from src/jmh (Stage S0 screening; -PjmhGc=zgc|g1).'
     dependsOn tasks.named('jmhClasses')
     classpath = sourceSets.jmh.runtimeClasspath + sourceSets.test.runtimeClasspath
     mainClass = 'org.openjdk.jmh.Main'
-    jvmArgs = ['-XX:+UseG1GC', '-Xmx2G']
+    def jmhGc = (project.findProperty('jmhGc') ?: 'zgc').toString().toLowerCase()
+    jvmArgs = (jmhGc == 'g1')
+        ? ['-XX:+UseG1GC', '-Xmx2G']
+        : ['-XX:+UseZGC', '-XX:+UseCompactObjectHeaders', '-XX:+AlwaysPreTouch', '-XX:+UseStringDeduplication', '-Xmx2G']
     def includePattern = project.findProperty('jmhInclude') ?: '.*'
     def extraArgs = project.findProperty('jmhArgs')
     if (extraArgs) {
@@ -157,11 +217,12 @@ tasks.named('spotbugsMain') {
 tasks.named('spotbugsTest') { enabled = false }
 tasks.named('spotbugsBench') { enabled = false }
 tasks.named('spotbugsJmh') { enabled = false }
+tasks.matching { it.name == 'spotbugsJcstress' }.configureEach { enabled = false }
 
 spotless {
     lineEndings 'UNIX'
     java {
-        target 'src/main/java/**/*.java', 'src/bench/java/**/*.java', 'src/jmh/java/**/*.java', 'src/test/java/**/*.java'
+        target 'src/main/java/**/*.java', 'src/bench/java/**/*.java', 'src/jmh/java/**/*.java', 'src/test/java/**/*.java', 'src/jcstress/java/**/*.java'
         palantirJavaFormat('2.103.0')
         removeUnusedImports()
         trimTrailingWhitespace()

@@ -74,6 +74,58 @@ public final class DirectVertexFormats {
         MemoryUtil.memPutInt(ptr + 24L, abgr);
     }
 
+    /**
+     * Writes an entire 112-byte 4-vertex {@code POSITION_TEX_LIGHTMAP_COLOR} quad with a pre-packed
+     * little-endian {@code (light | (abgr << 32))} word, fusing 8 32-bit stores into 4 64-bit stores.
+     */
+    public static void putWorldGlyphQuadPacked(
+            long ptr,
+            float x0,
+            float y0,
+            float z0,
+            float x1,
+            float y1,
+            float z1,
+            float x2,
+            float y2,
+            float z2,
+            float x3,
+            float y3,
+            float z3,
+            float u0,
+            float v0,
+            float u1,
+            float v1,
+            long lightAbgr) {
+        MemoryUtil.memPutFloat(ptr, x0);
+        MemoryUtil.memPutFloat(ptr + 4L, y0);
+        MemoryUtil.memPutFloat(ptr + 8L, z0);
+        MemoryUtil.memPutFloat(ptr + 12L, u0);
+        MemoryUtil.memPutFloat(ptr + 16L, v0);
+        MemoryUtil.memPutLong(ptr + 20L, lightAbgr);
+
+        MemoryUtil.memPutFloat(ptr + 28L, x1);
+        MemoryUtil.memPutFloat(ptr + 32L, y1);
+        MemoryUtil.memPutFloat(ptr + 36L, z1);
+        MemoryUtil.memPutFloat(ptr + 40L, u0);
+        MemoryUtil.memPutFloat(ptr + 44L, v1);
+        MemoryUtil.memPutLong(ptr + 48L, lightAbgr);
+
+        MemoryUtil.memPutFloat(ptr + 56L, x2);
+        MemoryUtil.memPutFloat(ptr + 60L, y2);
+        MemoryUtil.memPutFloat(ptr + 64L, z2);
+        MemoryUtil.memPutFloat(ptr + 68L, u1);
+        MemoryUtil.memPutFloat(ptr + 72L, v1);
+        MemoryUtil.memPutLong(ptr + 76L, lightAbgr);
+
+        MemoryUtil.memPutFloat(ptr + 84L, x3);
+        MemoryUtil.memPutFloat(ptr + 88L, y3);
+        MemoryUtil.memPutFloat(ptr + 92L, z3);
+        MemoryUtil.memPutFloat(ptr + 96L, u1);
+        MemoryUtil.memPutFloat(ptr + 100L, v0);
+        MemoryUtil.memPutLong(ptr + 104L, lightAbgr);
+    }
+
     /** Writes a 24-byte {@code POSITION_TEX_COLOR} vertex (2D GUI text). */
     public static void putGuiGlyphVertex(long ptr, float x, float y, float z, float u, float v, int abgr) {
         MemoryUtil.memPutFloat(ptr, x);

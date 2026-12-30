@@ -1,5 +1,6 @@
 package com.ijwfps.mixin.d10_world.lighting_propagation_fast_path;
 
+import com.ijwfps.bridge.v5.IjwfpsPagedLightMapAccess;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.lighting.DataLayerStorageMap;
@@ -12,8 +13,8 @@ import org.spongepowered.asm.mixin.Unique;
 
 /**
  * Replaces the 2-element heap-array MRU cache ({@code long[2]} + {@code DataLayer[2]} + shift loop)
- * in {@link DataLayerStorageMap} with 4 inline L1 scalar fields while keeping vanilla's flat
- * {@link Long2ObjectOpenHashMap} untouched (RFC-028).
+ * in {@link DataLayerStorageMap} with 4 inline L1 scalar fields while composing cleanly with
+ * {@code V5-RFC-003} ({@link IjwfpsPagedLightMapAccess}) when enabled (RFC-028).
  */
 @Mixin(DataLayerStorageMap.class)
 public abstract class DataLayerStorageMapFastMixin<M extends DataLayerStorageMap<M>> {
@@ -50,7 +51,9 @@ public abstract class DataLayerStorageMapFastMixin<M extends DataLayerStorageMap
                 return this.ijwfps$layer1;
             }
         }
-        DataLayer layer = this.map.get(sectionPos);
+        DataLayer layer = (this instanceof IjwfpsPagedLightMapAccess paged && paged.ijwfps$isPagedActive())
+                ? paged.ijwfps$getPagedLayer(sectionPos)
+                : this.map.get(sectionPos);
         if (layer != null && this.cacheEnabled) {
             this.ijwfps$key1 = this.ijwfps$key0;
             this.ijwfps$layer1 = this.ijwfps$layer0;

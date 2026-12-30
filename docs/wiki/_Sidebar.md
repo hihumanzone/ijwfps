@@ -1,6 +1,6 @@
 ### IJWFPS Wiki
 - [Home](Home)
-- [Feature Index (All 70)](Feature-Index)
+- [Feature Index (All 80)](Feature-Index)
 
 ### Guides
 - [Installation & Requirements](Installation-and-Requirements)
@@ -14,6 +14,7 @@
 - [Vanilla Parity & Safety](Vanilla-Parity-and-Safety)
 
 ### Optimizations
+- [Client Loop & Scheduling (D2)](Opt-Client-Loop-and-Scheduling)
 - [Vulkan & GPU Backend (D3)](Opt-RenderPearl-Vulkan-Backend)
 - [Core Rendering & Staging (D4)](Opt-Core-Rendering-and-Staging)
 - [Terrain Meshing & Culling (D5)](Opt-Terrain-Meshing-and-Culling)

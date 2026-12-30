@@ -44,6 +44,7 @@ final class WikiSyncHygieneTest {
     private static Map<Domain, String> domainToWikiPage() {
         Map<Domain, String> map = new EnumMap<>(Domain.class);
         map.put(Domain.D1_BOOT_ASSETS, "Opt-Boot-and-Asset-Reloads.md");
+        map.put(Domain.D2_CLIENT_LOOP, "Opt-Client-Loop-and-Scheduling.md");
         map.put(Domain.D3_VULKAN_BACKEND, "Opt-RenderPearl-Vulkan-Backend.md");
         map.put(Domain.D4_RENDER_PIPELINE, "Opt-Core-Rendering-and-Staging.md");
         map.put(Domain.D5_MESHING_CULLING, "Opt-Terrain-Meshing-and-Culling.md");

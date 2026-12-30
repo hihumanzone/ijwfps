@@ -25,7 +25,7 @@ Clone the repository and run the full verification + build pipeline:
 ./gradlew check build
 ```
 
-- Built release JARs are written to `build/libs/` (for example, `build/libs/ijwfps-4.0.0+mc26.4.1.jar`).
+- Built release JARs are written to `build/libs/` (for example, `build/libs/ijwfps-5.0.0+mc26.4.1.jar`).
 - Compilation enforces `-Xlint:all,-processing,-serial,-classfile` on Java `25`.
 
 ---
@@ -40,12 +40,13 @@ Clone the repository and run the full verification + build pipeline:
 | `benchJar` | Builds an ablation JAR weaving `src/bench/java` toggle hooks for automated ON/OFF benchmarking (**never shipped as a release**). |
 | `jmh` | Runs OpenJDK JMH microbenchmarks from `src/jmh/java` (`-PjmhInclude=<regex>` to filter). |
 
-### Test Suite Overview (`src/test/java/com/ijwfps/`)
+### Test Suite Overview (`src/test/java/com/ijwfps/` & `src/jcstress/`)
 
-IJWFPS ships **`22+` JUnit 5 & `jqwik` test classes** covering:
-- **Registry, Bytecode & Wiki Hygiene:** [`RegistryAndHygieneTest.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/test/java/com/ijwfps/RegistryAndHygieneTest.java) (1:1 `ijwfps.mixins.json` ↔ `FeatureRegistry` parity, companion version-range guards, external override precedence/cascade, zero bench hooks in production `.class` bytecode) and [`WikiSyncHygieneTest.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/test/java/com/ijwfps/WikiSyncHygieneTest.java) (code-to-wiki parity).
+IJWFPS ships **`107` automated tests** across `28+` JUnit 5 & `jqwik` test classes plus JCStress concurrency tests:
+- **Registry, Bytecode, Finality & Wiki Hygiene:** [`RegistryAndHygieneTest.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/test/java/com/ijwfps/RegistryAndHygieneTest.java) (`1:1` `ijwfps.mixins.json` ↔ `FeatureRegistry` parity, companion version-range guards, external override precedence/cascade, zero bench hooks in production `.class` bytecode), [`BytecodeSizeAndFinalityGateTest.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/test/java/com/ijwfps/v5/BytecodeSizeAndFinalityGateTest.java) (enforcing `< 325 B` HotSpot C2 `FreqInlineSize` on V5 hot methods and zero new mutable access wideners), and [`WikiSyncHygieneTest.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/test/java/com/ijwfps/WikiSyncHygieneTest.java) (code-to-wiki parity).
 - **Object Layout & Memory:** [`CoreObjectLayoutTest.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/test/java/com/ijwfps/CoreObjectLayoutTest.java) (OpenJDK JOL layout assertions, e.g., `IjwfpsSmallTagMap` `<= 32 B`).
-- **Subsystem Parity Suites:** `DescriptorCacheTest`, `FramebufferCacheTest`, `DynamicGpuDataWriteTest`, `M1FeaturesParityTest`, `M2FeaturesParityTest`, `M3ArenasAndPoolsTest`, `M3FeaturesParityTest`, `M4FeaturesParityTest`, `M5FeaturesParityTest`, `M6FeaturesParityTest`, `CompoundTagSmallMapParityTest`, `OreFeatureScratchTest`, `PerlinNoiseParityTest`, `SmearedPerlinParityTest`, `XoroshiroFastMathParityTest`, `WorldgenStructuresParityTest`, `VertexConsumerMathParityTest`, `Tier1To3ParityTest`, `DifferentialPropertiesTest`, and `SanityTest`.
+- **V5 Engine & Concurrency Suites:** `M1ArbiterAndSafetyTest`, `M2EngineTests`, `M3EngineTests`, `M4EngineTests`, `M5EngineTests`, plus ARM64 `JCStress` tests in `src/jcstress/` executed via `.github/workflows/v5-ci.yml`.
+- **V4 Subsystem Parity Suites:** `DescriptorCacheTest`, `FramebufferCacheTest`, `DynamicGpuDataWriteTest`, `M1FeaturesParityTest`–`M6FeaturesParityTest`, `CompoundTagSmallMapParityTest`, `OreFeatureScratchTest`, `PerlinNoiseParityTest`, `SmearedPerlinParityTest`, `XoroshiroFastMathParityTest`, `WorldgenStructuresParityTest`, `VertexConsumerMathParityTest`, `Tier1To3ParityTest`, `DifferentialPropertiesTest`, and `SanityTest`.
 
 ---
 

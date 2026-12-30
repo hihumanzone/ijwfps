@@ -482,3 +482,38 @@ Phase 1 JFR measured `DirectionalVisGraph.search` at **`3.80%` self CPU (`5.58%`
 - **JMH Microbenchmarks (`M3MicroBenchmarks`, 32 sections):** `6,647.1 → 1,673.4 µs/op` (**`3.97×` faster**), allocations **`243,758 → 0 B/op`**.
 - **M3 Isolated LOO (`M3_GATE4_REPORT.md`, `W6_mesh_r5`, `n = 3`, ~16.2k sections/trial):** `ChunkBuilderMeshingTask.execute` **`1,214.47 → 1,131.60 µs/sec` (`-6.82%`, `-82.9 µs/sec`)**.
 - **S1 JFR (`W6_mesh_r2`):** `DirectionalVisGraph.resolve` dropped **`58 → 27` samples (`-53%`)**.
+
+
+---
+
+## `threading.sodium_worker_arbiter`
+
+> **Quick Summary (Plain English):** Drops Sodium's chunk-meshing worker priority to minimum with Windows EcoQoS while keeping Sodium's Async Cull thread strictly above background workers so the Render thread never stalls on priority inversion.
+
+| Property | Value |
+|---|---|
+| **Feature ID** | `threading.sodium_worker_arbiter` |
+| **Domain / Risk Band** | `D5` (`d5`) · `R1` (**`V5-RFC-001`**, V5 Milestone M1) |
+| **Environment** | Client only |
+| **Companion Conditions** | `requiresMods: ["sodium"]` (`>=0.9.0 <0.10.0`) |
+| **Dependencies (`dependsOn`)** | [`threading.core_priority_arbiter`](Opt-Client-Loop-and-Scheduling#threadingcore_priority_arbiter) |
+
+### How Vanilla / Companion Mods Behave
+Sodium's `ChunkBuilder` workers run at priority `3` (without EcoQoS) and `Sodium Async Cull Thread` runs at `NORM_PRIORITY` (5), contending with `Worker-Main` and the Render thread on 4-core CPUs.
+
+### Why That Is Slow
+During chunk meshing waves (`W6_mesh_r5`) and flight (`W7_flight`), Sodium's chunk mesher consumed `22.7%–64.0%` of 4-core CPU samples, starving the Render thread down to `8.2%–10.6%` and triggering `>33.3 ms` hitches.
+
+### How IJWFPS Improves It
+Lowers `ChunkBuilder` workers to `MIN_PRIORITY` (1) + Windows `EcoQoS` on `<= 8` cores while holding `Sodium Async Cull Thread` at priority `3` on `<= 6` cores (strictly above background workers `1` and below Render `10`, preventing priority inversion when Render blocks on `consumeCullTaskResults(true)`).
+
+<details>
+<summary><strong>Technical Depth: Code References, Invariants &amp; Parity Guards</strong></summary>
+
+- **Mixins:**
+  - [`src/main/java/com/ijwfps/mixin/d5_meshing/sodium_worker_arbiter/SodiumChunkBuilderPriorityMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d5_meshing/sodium_worker_arbiter/SodiumChunkBuilderPriorityMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d5_meshing/sodium_worker_arbiter/SodiumChunkWorkerQosMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d5_meshing/sodium_worker_arbiter/SodiumChunkWorkerQosMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d5_meshing/sodium_worker_arbiter/SodiumAsyncCullPriorityMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d5_meshing/sodium_worker_arbiter/SodiumAsyncCullPriorityMixin.java)
+- **Core Policy:** [`src/main/java/com/ijwfps/core/v5/ThreadBudgetPolicy.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/core/v5/ThreadBudgetPolicy.java).
+
+</details>

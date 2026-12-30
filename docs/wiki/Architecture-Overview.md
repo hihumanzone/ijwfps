@@ -1,6 +1,6 @@
 # Architecture Overview
 
-IJWFPS `4.0.0` is structured as a **declarative, registry-driven, zero-configuration optimization engine**. Instead of scattering ad-hoc mod checks across dozens of mixins, every single optimization feature, its dependencies, its companion version bounds, and its exact mixin ownership live in one strongly validated catalog.
+IJWFPS `5.0.0` is structured as a **declarative, registry-driven, zero-configuration optimization engine**. Instead of scattering ad-hoc mod checks across dozens of mixins, every single optimization feature, its dependencies, its companion version bounds, and its exact mixin ownership live in one strongly validated catalog.
 
 ---
 
@@ -13,7 +13,7 @@ flowchart TD
     Boot["Fabric Loader loads ijwfps.mixins.json"] --> Plugin["IjwfpsMixinPlugin.onLoad()"]
     Plugin --> Env["ModEnvironment.fromFabricLoader()\n(loaded mod IDs + SemVer versions)"]
     Plugin --> Overrides["ExternalOverrideReader.fromFabricLoader()\n(custom.ijwfps:overrides from all mods)"]
-    Plugin --> Reg["FeatureRegistry.all()\n(70 features · 155 mixins)"]
+    Plugin --> Reg["FeatureRegistry.all()\n(80 features · 188 mixins)"]
 
     Env --> Resolver["FeatureResolver.resolve()\n4-Stage Deterministic DAG"]
     Overrides --> Resolver
@@ -37,17 +37,18 @@ flowchart TD
 
 ---
 
-## Package Structure (`258` Main Java Files)
+## Package Structure (`318` Main Java Files + `1` Vulkan GLSL Shader)
 
-IJWFPS enforces a strict **3-layer separation** so optimization logic is pure Java that can be unit-tested, property-tested with `jqwik`, and microbenchmarked with JMH without booting Minecraft:
+IJWFPS enforces a strict **layered separation** so optimization logic is pure Java that can be unit-tested, property-tested with `jqwik`, concurrency-tested with JCStress, and microbenchmarked with JMH without booting Minecraft:
 
 | Package | Files | Purpose |
 |---|---:|---|
-| [`com.ijwfps`](https://github.com/hihumanzone/ijwfps/tree/main/src/main/java/com/ijwfps) | `4` | Minimal Fabric entrypoints (`IjwfpsMod`, `IjwfpsClientMod`) and mod-presence flags (`IjwfpsConfig`). |
+| [`com.ijwfps`](https://github.com/hihumanzone/ijwfps/tree/main/src/main/java/com/ijwfps) | `3` | Minimal Fabric entrypoints (`IjwfpsMod`, `IjwfpsClientMod`) and mod-presence flags (`IjwfpsConfig`). |
 | [`com.ijwfps.registry`](https://github.com/hihumanzone/ijwfps/tree/main/src/main/java/com/ijwfps/registry) | `10` | `FeatureRegistry`, `FeatureDef`, `Domain`, `RiskBand`, `ModEnvironment`, `ExternalOverrideReader`, `FeatureResolver`, `IjwfpsRuntime`, `FeatureFilterHook`, `IjwfpsMixinPlugin`. |
-| [`com.ijwfps.core.*`](https://github.com/hihumanzone/ijwfps/tree/main/src/main/java/com/ijwfps/core) | `41` | Pure-Java data structures, math kernels, arenas, scratch pools, caches, and emitters (`assets`, `chunk`, `collections`, `io`, `math`, `render`, `server`, `vulkan`, `worldgen`). |
-| [`com.ijwfps.bridge.*`](https://github.com/hihumanzone/ijwfps/tree/main/src/main/java/com/ijwfps/bridge) | `48` | Narrow duck-typing interfaces (`chunk`, `entity`, `render`, `server`, `vulkan`, `worldgen`) plus `bridge.asm.AsmPostApplyHooks`. |
-| [`com.ijwfps.mixin.d*`](https://github.com/hihumanzone/ijwfps/tree/main/src/main/java/com/ijwfps/mixin) | `155` | Thin, domain- and feature-scoped Mixin classes (`60` common + `95` client) delegating heavy work to `core.*`. |
+| [`com.ijwfps.core.*`](https://github.com/hihumanzone/ijwfps/tree/main/src/main/java/com/ijwfps/core) | `46` | Pure-Java data structures, math kernels, arenas, scratch pools, caches, emitters, and V5 safety primitives (`core.v5` `OnDiskCrashSentinel`, `SwitchPoint` kill switches, Windows QoS). |
+| [`com.ijwfps.engine.*`](https://github.com/hihumanzone/ijwfps/tree/main/src/main/java/com/ijwfps/engine) | `9` | V5 engine-level subsystems: hardware entity instancing (`StaticPartMeshAtlas`, `InstancedEntityPipelines`, `EntityGpuInstancer`), `O(Δ)` paged light storage, retained sign geometry, parallel atlas uploader, and singleplayer chunk loopback. |
+| [`com.ijwfps.bridge.*`](https://github.com/hihumanzone/ijwfps/tree/main/src/main/java/com/ijwfps/bridge) | `62` | Narrow duck-typing interfaces (`chunk`, `entity`, `render`, `server`, `vulkan`, `worldgen`, `v5`) plus `bridge.asm.AsmPostApplyHooks`. |
+| [`com.ijwfps.mixin.d*`](https://github.com/hihumanzone/ijwfps/tree/main/src/main/java/com/ijwfps/mixin) | `188` | Thin, domain- and feature-scoped Mixin classes (`70` common + `118` client) delegating heavy work to `core.*` and `engine.*`. |
 
 ---
 
@@ -55,21 +56,21 @@ IJWFPS enforces a strict **3-layer separation** so optimization logic is pure Ja
 
 All Minecraft and RenderPearl subsystems were inventoried across **12 equal-priority domains** in [`Domain.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/registry/Domain.java):
 
-| Code | Domain | Active Features (`4.0.0`) | Mixins | Wiki Page |
+| Code | Domain | Active Features (`5.0.0`) | Mixins | Wiki Page |
 |---|---|---:|---:|---|
-| `d1` | Boot, Classloading, Registries & Assets | `2` | `6` | [Boot & Asset Reloads (D1)](Opt-Boot-and-Asset-Reloads) |
-| `d2` | Client Main Loop, Scheduling & Input | `0` | `0` | *No safe net-positive headroom; see [Vanilla Parity & Safety](Vanilla-Parity-and-Safety)* |
+| `d1` | Boot, Classloading, Registries & Assets | `3` | `8` | [Boot & Asset Reloads (D1)](Opt-Boot-and-Asset-Reloads) |
+| `d2` | Client Main Loop, Scheduling & Input | `1` | `3` | [Client Loop & Scheduling (D2)](Opt-Client-Loop-and-Scheduling) |
 | `d3` | RenderPearl / Low-Level GPU Backend | `8` | `15` | [Vulkan & GPU Backend (D3)](Opt-RenderPearl-Vulkan-Backend) |
 | `d4` | Core Rendering Pipeline, FrameGraph & Staging | `10` | `21` | [Core Rendering & Staging (D4)](Opt-Core-Rendering-and-Staging) |
-| `d5` | Terrain Meshing, Culling & Chunk Rendering | `11` | `21` | [Terrain Meshing & Culling (D5)](Opt-Terrain-Meshing-and-Culling) |
-| `d6` | Entities, Block Entities & Particles | `13` | `26` | [Entities & Particles (D6)](Opt-Entities-and-Particles) |
-| `d7` | UI, HUD, Text & Fonts | `6` | `17` | [UI, HUD, Text & Fonts (D7)](Opt-UI-HUD-Text-and-Fonts) |
+| `d5` | Terrain Meshing, Culling & Chunk Rendering | `12` | `24` | [Terrain Meshing & Culling (D5)](Opt-Terrain-Meshing-and-Culling) |
+| `d6` | Entities, Block Entities & Particles | `16` | `36` | [Entities & Particles (D6)](Opt-Entities-and-Particles) |
+| `d7` | UI, HUD, Text & Fonts | `8` | `23` | [UI, HUD, Text & Fonts (D7)](Opt-UI-HUD-Text-and-Fonts) |
 | `d8` | Audio & Streaming | `0` | `0` | *Intentionally untouched for 100% vanilla audio; see [Rejected & Retired Ideas](Rejected-and-Retired-Optimizations)* |
 | `d9` | Server Tick Loop, Chunk Scheduling & Concurrency | `1` | `2` | [Server, World, AI & Lighting (D9–D10)](Opt-Server-World-AI-and-Lighting) |
-| `d10` | World Mechanics, Physics, AI, Redstone & Lighting | `8` | `17` | [Server, World, AI & Lighting (D9–D10)](Opt-Server-World-AI-and-Lighting) |
+| `d10` | World Mechanics, Physics, AI, Redstone & Lighting | `9` | `20` | [Server, World, AI & Lighting (D9–D10)](Opt-Server-World-AI-and-Lighting) |
 | `d11` | Worldgen, Noise, Biomes, Features & Structures | `9` | `27` | [Worldgen, Noise & Biomes (D11)](Opt-Worldgen-Noise-and-Biomes) |
-| `d12` | Networking, Serialization, NBT & Disk I/O | `2` | `3` | [Serialization, NBT & I/O (D12)](Opt-Serialization-NBT-and-IO) |
-| **Total** | **10 Active / 12 Audited Domains** | **`70`** | **`155`** | **[Feature Index (All 70)](Feature-Index)** |
+| `d12` | Networking, Serialization, NBT & Disk I/O | `3` | `9` | [Serialization, NBT & I/O (D12)](Opt-Serialization-NBT-and-IO) |
+| **Total** | **11 Active / 12 Audited Domains** | **`80`** | **`188`** | **[Feature Index (All 80)](Feature-Index)** |
 
 ---
 
@@ -77,13 +78,13 @@ All Minecraft and RenderPearl subsystems were inventoried across **12 equal-prio
 
 Every registered feature is tagged with a risk band in [`RiskBand.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/registry/RiskBand.java) that scales the required proof and safety guards:
 
-| Band | Scope | Count in `4.0.0` | Mandatory Proof & Guards |
+| Band | Scope | Count in `5.0.0` | Mandatory Proof & Guards |
 |---|---|---:|---|
-| **`R1`** | Minimal risk — local surgical cleanup or tiny cache | `13` | Unit parity test + benchmark confirmation |
-| **`R2`** | Below-moderate risk — compact structures, localized caches, companion seams | `44` | Unit/property tests + reload/invalidation check + companion range guard |
-| **`R3`** | Moderate risk — multi-class subsystem tuning, Vulkan state/barriers, compiled rules | `12` | Full 5-layer differential parity (FLIP/SyncVal/SHA-256) + stress checks |
-| **`R4`** | Moderately risky structural change — cross-subsystem staging/layout | `1` (`render.staged_direct_write`) | Mandatory runtime circuit-breaker fallback + pool hysteresis + SyncVal |
-| **`R5`** | High-ambition architectural redesign | `0` | Reserved for future architectures requiring full fail-safe fallback |
+| **`R1`** | Minimal risk — local surgical cleanup, priority tuning, or tiny cache | `16` | Unit parity test + benchmark confirmation |
+| **`R2`** | Below-moderate risk — compact structures, localized caches, companion seams | `46` | Unit/property tests + reload/invalidation check + companion range guard |
+| **`R3`** | Moderate risk — multi-class subsystem tuning, Vulkan state/barriers, CoW paging, loopback, parallel atlas | `15` | Full 7-layer differential parity (Class-B/Class-C/SyncVal/SHA-256/JCStress) + stress checks |
+| **`R4`** | Moderately risky structural change — zero-copy staging, retained sign geometry | `2` (`render.staged_direct_write`, `render.retained_sign_text_geometry`) | Mandatory runtime circuit-breaker / strict epoch invalidation + SyncVal |
+| **`R5`** | High-ambition architectural redesign — hardware GPU entity part instancing | `1` (`render.entity_gpu_part_instancing`) | `OnDiskCrashSentinel` + `SwitchPoint` kill switch + backend/shader/Iris automatic fallback + visual side-by-side approval |
 
 ---
 

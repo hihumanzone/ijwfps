@@ -547,3 +547,110 @@ Phase 1 JFR measured `BakedModelEncoder.ijwfps$emitQuad` at `7.91%` (`W1`), `5.1
 - **JMH Microbenchmarks (`M2MicroBenchmarks`, 1,024 normal sets):** **`2.03×`** speedup on 3-axis cardinal normal computation.
 - **M2 S1 JFR (`W4_gui_tooltip`):** Cross-call `Matrix3f` normal cache dropped `transformAxis` self CPU **`5.98% → 0.00%`**.
 - **M2 Isolated LOO (`M2_GATE4_REPORT.md`, `n = 3`):** Disabling `RFC-015` caused **`REG_99` `-5.43% [-9.88%, -1.02%]`** on `W1_draw` and **`REG_95` `-2.80% [-5.20%, -0.40%]`** on `W4_gui_tooltip`.
+
+
+---
+
+## `threading.entityculling_arbiter`
+
+> **Quick Summary (Plain English):** Lowers EntityCulling's background raytracing thread to minimum priority with Windows EcoQoS and avoids unnecessary stationary-camera raytrace wakeups and 289-chunk Render-thread scans on `<= 6`-core CPUs.
+
+| Property | Value |
+|---|---|
+| **Feature ID** | `threading.entityculling_arbiter` |
+| **Domain / Risk Band** | `D6` (`d6`) · `R2` (**`V5-RFC-002`**, V5 Milestone M1) |
+| **Environment** | Client only |
+| **Companion Conditions** | `requiresMods: ["entityculling"]` (`>=1.12.0 <2.0.0`) |
+| **Dependencies (`dependsOn`)** | [`threading.core_priority_arbiter`](Opt-Client-Loop-and-Scheduling#threadingcore_priority_arbiter) |
+
+### How Vanilla / Companion Mods Behave
+`EntityCulling` runs `CullThread` at `NORM_PRIORITY` (5) with a `10 ms` sleep delay woken 20 times/second even when the camera is stationary, and synchronously executes `extractEntityData()` (scanning all entities and a `17×17 = 289` chunk grid) on the Render thread every 5 ticks.
+
+### Why That Is Slow
+On 4-core CPUs, `CullThread` contends directly against the Render thread and synchronous 289-chunk scans add periodic Render-thread frame-time spikes.
+
+### How IJWFPS Improves It
+Drops `CullThread` to `MIN_PRIORITY` (1) + Windows `EcoQoS`, extends stationary-camera sleep delay to `40 ms` on `<= 6` cores (waking immediately at `10 ms` on any camera motion), and paces stationary same-chunk `extractEntityData()` calls while running immediately on any chunk crossing.
+
+<details>
+<summary><strong>Technical Depth: Code References, Invariants &amp; Parity Guards</strong></summary>
+
+- **Mixins:**
+  - [`src/main/java/com/ijwfps/mixin/d6_entities/entityculling_arbiter/EntityCullingTaskArbiterMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d6_entities/entityculling_arbiter/EntityCullingTaskArbiterMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d6_entities/entityculling_arbiter/EntityCullingExtractPacingMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d6_entities/entityculling_arbiter/EntityCullingExtractPacingMixin.java)
+- **Core Policy:** [`src/main/java/com/ijwfps/core/v5/ThreadBudgetPolicy.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/core/v5/ThreadBudgetPolicy.java).
+
+</details>
+
+---
+
+## `render.entity_pose_and_normal_fastpath`
+
+> **Quick Summary (Plain English):** Eliminates CPU bottlenecks across entity and item submission: replaces the 1-entry normal cache and mispredicted 6-branch normal ladder with a 4-slot L1d normal cache indexed directly by Sodium's precomputed face ordinal, inlines cuboid corner/quad emission and 2-axis rotations below HotSpot C2's `325 B` limit, caches dropped-item bounding boxes, reuses consecutive `RenderType` vertex builders, and flattens `ModelPart` child iteration.
+
+| Property | Value |
+|---|---|
+| **Feature ID** | `render.entity_pose_and_normal_fastpath` |
+| **Domain / Risk Band** | `D6` (`d6`) · `R3` (**`V5-RFC-013`**, V5 Milestone M5) |
+| **Environment** | Client only |
+| **Companion Conditions** | Active on both Vanilla and Sodium stacks; Sodium cuboid/quad upgrades activate automatically when Sodium is loaded |
+| **Dependencies (`dependsOn`)** | None |
+
+### How Vanilla / Companion Mods Behave
+Sodium's `EntityRenderer.prepareVertices` (`396 B`) and IJWFPS's `FastMatrixRotate` / `SodiumModelPartCompileFastMixin` exceeded HotSpot C2's `325 B` inline limit, `SodiumMultiQuadBatchEmitter.resolveNormalSlow` evaluated a 6-branch sequential ladder on extruded item quads, `ItemStackRenderState.getModelBoundingBox()` recomputed dropped-item extents every frame, `ModelFeatureRenderer` re-called `getVertexBuilder` (triggering Iris's `ThreadLocal.set` twice per entity), and `ModelPart.render` allocated `children.values().iterator()` even on leaves.
+
+### Why That Is Slow
+In entity-dense scenes (`W2_entities`), those exact hot spots accounted for over `40%` of Render-thread CPU (`18.1%` cuboid emission, `9.15%` `resolveNormalSlow`, `8.43%` `rotateZYX`, `3.66%` `ItemStackRenderState.visitExtents`, `2.86%` `getVertexBuilder`, `1.67%` `ModelPart.render`).
+
+### How IJWFPS Improves It
+- **4-Slot L1d `CardinalNormalCache` + `ModelQuadFacing` Direct Indexing:** Replaces `resolveNormalSlow` with a single `quadNormals[view.sodium$getNormalFace().ordinal()]` lookup and eliminates limb-to-limb normal cache thrashing.
+- **C2-Inlined `SodiumEntityCuboidBatchEmitter`:** Hoists `m00..m32` and `packedOvLg` once per `ModelPart`, preserving 0-ULP right-associative Sodium math in `< 240 B` helpers.
+- **Chained `Matrix4f` + 2-Axis `angleZ == 0` `FastMatrixRotate`:** Replaces `VarHandle` writes with direct `Matrix4f` setters + `assume(props)`, adds `rotateYXBoth` for mob heads, and switches `SodiumMatrixRotateZyxMixin` to `@Overwrite`.
+- **0-ULP Entity/Item Support Caches:** Identity-caches single-layer `ItemStackRenderState.getModelBoundingBox()`, caches consecutive `RenderType` `VertexConsumer` inside `ModelFeatureRenderer.buildGroup`, and caches flat `ModelPart[]` child arrays.
+
+<details>
+<summary><strong>Technical Depth: Code References, Invariants &amp; Parity Guards</strong></summary>
+
+- **Mixins:**
+  - [`src/main/java/com/ijwfps/mixin/d6_entities/entity_pose_fastpath/ItemStackBoundingBoxCacheMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d6_entities/entity_pose_fastpath/ItemStackBoundingBoxCacheMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d6_entities/entity_pose_fastpath/ModelFeatureRendererBatchCacheMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d6_entities/entity_pose_fastpath/ModelFeatureRendererBatchCacheMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d6_entities/entity_pose_fastpath/ModelPartChildrenArrayMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d6_entities/entity_pose_fastpath/ModelPartChildrenArrayMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d6_entities/entity_pose_fastpath/MinecraftEntityCacheResetMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d6_entities/entity_pose_fastpath/MinecraftEntityCacheResetMixin.java)
+- **Core & Engine:** [`CardinalNormalCache.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/core/render/CardinalNormalCache.java), [`SodiumEntityCuboidBatchEmitter.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/core/render/SodiumEntityCuboidBatchEmitter.java), [`ItemBoundingBoxCache.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/engine/entity/ItemBoundingBoxCache.java).
+
+</details>
+
+---
+
+## `render.entity_gpu_part_instancing`
+
+> **Quick Summary (Plain English):** Uploads each unique `ModelPart`'s local cuboid mesh to a single static GPU buffer once and submits dense crowds of mobs, villagers, and armor stands as compact `64 B` per-instance transforms instead of transforming and writing hundreds of thousands of `36 B` vertices from CPU every frame.
+
+| Property | Value |
+|---|---|
+| **Feature ID** | `render.entity_gpu_part_instancing` |
+| **Domain / Risk Band** | `D6` (`d6`) · `R5` (**`V5-RFC-015`**, V5 Milestone M5 — experimental build/test) |
+| **Environment** | Client only (Vulkan backend; automatic clean no-op on OpenGL fallback) |
+| **Companion Conditions** | Works on both Vanilla and Sodium stacks; automatically yields when Iris shader packs/shadow passes are active or when any resource pack overrides vanilla entity core shaders/includes |
+| **Dependencies (`dependsOn`)** | None |
+
+### How Vanilla Behaves
+Every frame, `ModelFeatureRenderer` traverses every visible entity's `ModelPart` tree on the CPU, transforms all `24` vertices per cuboid (`864 B`), and copies `~11 MB/frame` of dynamic entity vertices into `StagedVertexBuffer` even when dozens of mobs share identical `ModelPart` geometry and `RenderType`.
+
+### Why That Is Slow
+Even with C2-inlined CPU cuboid emitters (`V5-RFC-013`), writing `300,000+` `36 B` vertices per frame saturates CPU memory write bandwidth and stalls the Render thread while the GPU sits ~50% idle.
+
+### How IJWFPS Improves It
+Uses RenderPearl `26.4.1`'s native dual-binding `VertexFormat` (`stepRate = 0` static `24 B/vertex` `StaticPartMeshAtlas` + `stepRate = 1` per-instance `64 B` `InstRow0..2`, `Color`, `UV1`, `UV2`, `InstFlags` stream) with `ijwfps:core/entity_instanced.vsh` + verbatim `minecraft:core/entity.fsh`. Coplanar `EQUAL`/`GEQUAL`, blended, translucent, decal, and overlaid entity states automatically stay on the CPU path so zero z-fighting can occur. Guarded by `OnDiskCrashSentinel` and `SwitchPointCircuitBreaker`, with deterministic `GpuBuffer.close()` on reload, level unload, and shutdown.
+
+<details>
+<summary><strong>Technical Depth: Code References, Invariants &amp; Parity Guards</strong></summary>
+
+- **Mixins:**
+  - [`src/main/java/com/ijwfps/mixin/d6_entities/entity_gpu_instancing/ModelPartInstancedMeshMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d6_entities/entity_gpu_instancing/ModelPartInstancedMeshMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d6_entities/entity_gpu_instancing/ModelFeatureRendererGpuInstancingMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d6_entities/entity_gpu_instancing/ModelFeatureRendererGpuInstancingMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d6_entities/entity_gpu_instancing/RenderTypeFeatureRendererInstancingMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d6_entities/entity_gpu_instancing/RenderTypeFeatureRendererInstancingMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d6_entities/entity_gpu_instancing/ShaderManagerEntityInstancingMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d6_entities/entity_gpu_instancing/ShaderManagerEntityInstancingMixin.java)
+- **Engine, Bridge & Shader:** [`EntityGpuInstancer.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/engine/entity/EntityGpuInstancer.java), [`StaticPartMeshAtlas.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/engine/entity/StaticPartMeshAtlas.java), [`InstancedEntityPipelines.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/engine/entity/InstancedEntityPipelines.java), [`IjwfpsInstancedPartAccess.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/bridge/v5/IjwfpsInstancedPartAccess.java), [`entity_instanced.vsh`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/resources/assets/ijwfps/shaders/core/entity_instanced.vsh).
+
+</details>

@@ -106,3 +106,36 @@ Phase 1 JEP 520 profiling on `W12_startup_reload` measured `18,994` calls to `al
   - `copyRect256`: `20.371 → 3.952 µs/op` (**`5.15×` faster**, `0 B/op`)
   - `alphaTestCoverage16`: `4.497 → 2.497 µs/op` (**`1.80×` faster**, `0 B/op`)
 - **M5 Isolated LOO (`W12_startup_reload`, `n = 2`):** **`-73%` (`3.7×`) texture-reload JFR CPU samples** (`11.0 → 3.0`), **`-10.5%`** reload worker CPU (wall-clock `+0.22%` within noise on 24-core host because texture prep runs off the critical path; retained at `R1`).
+
+---
+
+## `boot.parallel_mipmaps_and_atlas_upload`
+
+> **Quick Summary (Plain English):** Generates sprite mipmaps and packs static atlas sprites in parallel on background reload workers, then uploads each mip level directly from one contiguous staging buffer instead of creating and blitting thousands of temporary GPU textures on the main thread.
+
+| Property | Value |
+|---|---|
+| **Feature ID** | `boot.parallel_mipmaps_and_atlas_upload` |
+| **Domain / Risk Band** | `D1` (`d1`) · `R3` (**`V5-RFC-011`**, V5 Milestone M4) |
+| **Environment** | Client only |
+| **Companion Conditions** | Always active; exact-class allowlist automatically falls back for custom `SpriteContents` subclasses |
+| **Dependencies (`dependsOn`)** | None |
+
+### How Vanilla Behaves
+`SpriteLoader.stitch` calls `increaseMipLevel` serially for every sprite in one async task, and `TextureAtlas.uploadInitialContents` allocates a temporary `GpuTexture`, uploads every mip, creates texture views, draws `ANIMATE_SPRITE_BLIT`, and destroys the temporary texture for every single static sprite synchronously on the main thread.
+
+### Why That Is Slow
+Serial mipmap generation leaves worker cores idle during boot/reload, and creating/blitting/destroying ~2,000 temporary GPU textures + ~10,000 views/draws stalls the main thread for hundreds of milliseconds per reload.
+
+### How IJWFPS Improves It
+`FastAtlasBuilder` partitions `SpriteLoader.stitch` mipmap generation into dynamic work-stealing chunks (batch size 8) across the reload `Executor`, immediately pre-packs all eligible static sprites across all mip levels (`0..maxMipLevel`) in parallel into one contiguous OS-zeroed off-heap `PrepackedAtlas` buffer with bit-exact `CLAMP_TO_EDGE + NEAREST` padding borders (still off the main thread!), and uploads each mip level on the main thread via 1 `CommandEncoder.writeToTexture` call (`5` calls total) before freeing the buffer deterministically in `finally` and calling `uploadAnimationFrames()`.
+
+<details>
+<summary><strong>Technical Depth: Code References, Invariants &amp; Parity Guards</strong></summary>
+
+- **Mixins:**
+  - [`src/main/java/com/ijwfps/mixin/d1_boot/parallel_atlas/SpriteLoaderParallelMipmapMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d1_boot/parallel_atlas/SpriteLoaderParallelMipmapMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d1_boot/parallel_atlas/TextureAtlasDirectUploadMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d1_boot/parallel_atlas/TextureAtlasDirectUploadMixin.java)
+- **Engine:** [`FastAtlasBuilder.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/engine/assets/FastAtlasBuilder.java) (guarded by `SwitchPointCircuitBreaker` and `Cleaner` safety net).
+
+</details>

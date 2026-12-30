@@ -12,6 +12,7 @@ public final class FeatureRegistry {
     public static final String LITHIUM_VERIFIED_RANGE = ">=0.27.0 <0.28.0";
     public static final String MODERNFIX_VERIFIED_RANGE = ">=5.27.0 <6.0.0";
     public static final String FRAPI_VERIFIED_RANGE = ">=18.0.0 <19.0.0";
+    public static final String ENTITYCULLING_VERIFIED_RANGE = ">=1.12.0 <2.0.0";
 
     private static final List<FeatureDef> FEATURES = List.of(
             // =========================================================================
@@ -34,6 +35,27 @@ public final class FeatureRegistry {
                             "d1_boot.texture_mipmap_copy_fast.NativeImageCopyRectFastMixin")
                     .summary(
                             "Row-cached alphaTestCoverage cell early-exit, flat-queue direct-RGBA TextureUtil.solidify, and memCopy NativeImage.copyRect (RFC-038).")
+                    .build(),
+            FeatureDef.builder("boot.parallel_mipmaps_and_atlas_upload", Domain.D1_BOOT_ASSETS, RiskBand.R3)
+                    .rfc("V5-RFC-011")
+                    .mixins(
+                            "d1_boot.parallel_atlas.SpriteLoaderParallelMipmapMixin",
+                            "d1_boot.parallel_atlas.TextureAtlasDirectUploadMixin")
+                    .summary(
+                            "Work-stealing parallel SpriteLoader mipmap generation, background-thread parallel static-sprite pre-packing, and single-buffer direct TextureAtlas initial upload (V5-RFC-011).")
+                    .build(),
+
+            // =========================================================================
+            // D2: Client Main Loop, Scheduling & Thread Arbitration
+            // =========================================================================
+            FeatureDef.builder("threading.core_priority_arbiter", Domain.D2_CLIENT_LOOP, RiskBand.R1)
+                    .rfc("V5-RFC-001")
+                    .mixins(
+                            "d2_loop.core_priority_arbiter.MinecraftPriorityMixin",
+                            "d2_loop.core_priority_arbiter.MinecraftServerPriorityMixin",
+                            "d2_loop.core_priority_arbiter.UtilExecutorPriorityMixin")
+                    .summary(
+                            "Fixes vanilla's availableProcessors() > 4 priority guard, sets strict Render > Server > Worker priorities on constrained CPUs, and applies Windows ThreadPowerThrottling QoS (V5-RFC-001).")
                     .build(),
 
             // =========================================================================
@@ -262,6 +284,18 @@ public final class FeatureRegistry {
                     .summary(
                             "Zero-alloc worker-local scratch and early-exit face loop for Sodium DirectionalVisGraph (RFC-020).")
                     .build(),
+            FeatureDef.builder("threading.sodium_worker_arbiter", Domain.D5_MESHING_CULLING, RiskBand.R1)
+                    .rfc("V5-RFC-001")
+                    .mixins(
+                            "d5_meshing.sodium_worker_arbiter.SodiumChunkBuilderPriorityMixin",
+                            "d5_meshing.sodium_worker_arbiter.SodiumChunkWorkerQosMixin",
+                            "d5_meshing.sodium_worker_arbiter.SodiumAsyncCullPriorityMixin")
+                    .dependsOn("threading.core_priority_arbiter")
+                    .requiresMods("sodium")
+                    .supportedModRange("sodium", SODIUM_VERIFIED_RANGE)
+                    .summary(
+                            "Lowers Sodium ChunkBuilder workers to MIN_PRIORITY + EcoQoS while holding Async Cull strictly above workers to prevent priority inversion on low-core CPUs (V5-RFC-001).")
+                    .build(),
 
             // =========================================================================
             // D6: Entities, Block Entities & Particles
@@ -306,6 +340,17 @@ public final class FeatureRegistry {
                     .dependsOn("render.direct_buffer_access")
                     .summary(
                             "Single-reserve batched QuadParticleRenderState.buildLayer with quaternion basis cache, superseding dead 3.5.0 renderRotatedQuad overwrite (RFC-006).")
+                    .build(),
+            FeatureDef.builder("threading.entityculling_arbiter", Domain.D6_ENTITIES_PARTICLES, RiskBand.R2)
+                    .rfc("V5-RFC-002")
+                    .mixins(
+                            "d6_entities.entityculling_arbiter.EntityCullingTaskArbiterMixin",
+                            "d6_entities.entityculling_arbiter.EntityCullingExtractPacingMixin")
+                    .dependsOn("threading.core_priority_arbiter")
+                    .requiresMods("entityculling")
+                    .supportedModRange("entityculling", ENTITYCULLING_VERIFIED_RANGE)
+                    .summary(
+                            "Lowers EntityCulling CullThread priority + EcoQoS, extends stationary-camera sleep delay, and paces stationary Render-thread 289-chunk scans on <= 6-core CPUs (V5-RFC-001/002).")
                     .build(),
             FeatureDef.builder("particle.air_collision_fast_path", Domain.D6_ENTITIES_PARTICLES, RiskBand.R2)
                     .mixins("d6_entities.particle_air_collision.ParticleAirCollisionMixin")
@@ -364,6 +409,26 @@ public final class FeatureRegistry {
                     .summary(
                             "3-axis cardinal normal reuse and hoisted-matrix multi-quad direct emission for Sodium EntityRenderer, ItemFeatureRenderer, and BlockModelFeatureRenderer (RFC-015).")
                     .build(),
+            FeatureDef.builder("render.entity_pose_and_normal_fastpath", Domain.D6_ENTITIES_PARTICLES, RiskBand.R3)
+                    .rfc("V5-RFC-013")
+                    .mixins(
+                            "d6_entities.entity_pose_fastpath.ItemStackBoundingBoxCacheMixin",
+                            "d6_entities.entity_pose_fastpath.ModelFeatureRendererBatchCacheMixin",
+                            "d6_entities.entity_pose_fastpath.ModelPartChildrenArrayMixin",
+                            "d6_entities.entity_pose_fastpath.MinecraftEntityCacheResetMixin")
+                    .summary(
+                            "Direct trusted normal solver, C2-inlined Sodium cuboid batch emitter, per-frame sprite-active dedup, 2-axis Z=0 FastMatrixRotate, ItemStackRenderState AABB cache, consecutive VertexConsumer reuse, and flat ModelPart children arrays (V5-RFC-013).")
+                    .build(),
+            FeatureDef.builder("render.entity_gpu_part_instancing", Domain.D6_ENTITIES_PARTICLES, RiskBand.R5)
+                    .rfc("V5-RFC-015")
+                    .mixins(
+                            "d6_entities.entity_gpu_instancing.ModelPartInstancedMeshMixin",
+                            "d6_entities.entity_gpu_instancing.ModelFeatureRendererGpuInstancingMixin",
+                            "d6_entities.entity_gpu_instancing.RenderTypeFeatureRendererInstancingMixin",
+                            "d6_entities.entity_gpu_instancing.ShaderManagerEntityInstancingMixin")
+                    .summary(
+                            "Hardware-instanced ModelPart rendering using RenderPearl dual-binding VertexFormat (24 B static atlas + 64 B/instance transforms), Vulkan-only with Iris/shader/coplanar-overlay fallbacks, OnDiskCrashSentinel, and SwitchPoint breaker (V5-RFC-015).")
+                    .build(),
 
             // =========================================================================
             // D7: UI, HUD, Text & Fonts
@@ -417,6 +482,26 @@ public final class FeatureRegistry {
                     .dependsOn("render.frame_arena")
                     .summary(
                             "Pools TrackingItemStackRenderState in IjwfpsRenderFrameArena with copy-key-on-miss protection in DynamicAtlasAllocator and GuiRenderer (RFC-004).")
+                    .build(),
+            FeatureDef.builder("render.text_pass_uninterleave", Domain.D7_UI_TEXT, RiskBand.R2)
+                    .rfc("V5-RFC-007")
+                    .mixins(
+                            "d7_ui.text_pass_uninterleave.RenderTypeGroupReorderAccessMixin",
+                            "d7_ui.text_pass_uninterleave.RenderTypeFeatureRendererAccessMixin",
+                            "d7_ui.text_pass_uninterleave.TextFeatureUninterleaveMixin")
+                    .dependsOn("ui.text_outline_single_pass")
+                    .summary(
+                            "Two-pass glowing text un-interleaving (all NORMAL outlines then all POLYGON_OFFSET foregrounds) when Group.canReorder is true, keeping RFC-040 zero-copy staging active on 100% of frames (V5-RFC-007).")
+                    .build(),
+            FeatureDef.builder("render.retained_sign_text_geometry", Domain.D7_UI_TEXT, RiskBand.R4)
+                    .rfc("V5-RFC-008")
+                    .mixins(
+                            "d7_ui.retained_sign_text.FontTextureEpochMixin",
+                            "d7_ui.retained_sign_text.FontManagerEpochMixin",
+                            "d7_ui.retained_sign_text.MinecraftTextCacheResetMixin")
+                    .dependsOn("ui.text_outline_single_pass")
+                    .summary(
+                            "Local-space retained glyph-quad geometry cache with 2-hit pose-matched native slab copy and strict font/atlas/level invalidation for static 3D signs and text (V5-RFC-008).")
                     .build(),
 
             // =========================================================================
@@ -484,6 +569,16 @@ public final class FeatureRegistry {
                             "d10_world.lighting_propagation_fast_path.SkyLightEngineFastMixin")
                     .summary(
                             "Inline scalar MRU in DataLayerStorageMap, COW-safe writable/affected caches, and interior 1..14 DataLayer/LightChunk hoisting in BlockLightEngine & SkyLightEngine (RFC-028).")
+                    .build(),
+            FeatureDef.builder("light.incremental_paged_storage", Domain.D10_WORLD_MECHANICS, RiskBand.R3)
+                    .rfc("V5-RFC-003")
+                    .mixins(
+                            "d10_world.incremental_paged_light.DataLayerStorageMapPagedMixin",
+                            "d10_world.incremental_paged_light.BlockLightMapCopyPagedMixin",
+                            "d10_world.incremental_paged_light.SkyLightMapCopyPagedMixin")
+                    .dependsOn("lighting.propagation_fast_path")
+                    .summary(
+                            "O(Delta) Copy-on-Write 4x4x4 paged light section storage eliminating full Long2ObjectOpenHashMap.clone() churn on swapSectionMap() (V5-RFC-003).")
                     .build(),
 
             // =========================================================================
@@ -575,6 +670,18 @@ public final class FeatureRegistry {
                     .mixins("d12_io.chunk_serialize_direct_nbt.SerializableChunkDataDirectNbtMixin")
                     .summary(
                             "Direct NBT section serializer with external ID-indexed immutable BlockState/Biome Tag caches bypassing DFU RecordCodecBuilder/NbtOps (RFC-031).")
+                    .build(),
+            FeatureDef.builder("net.singleplayer_chunk_loopback", Domain.D12_NET_IO, RiskBand.R3)
+                    .rfc("V5-RFC-012")
+                    .mixins(
+                            "d8_network.chunk_loopback.ClientPacketListenerLoopbackMixin",
+                            "d8_network.chunk_loopback.ClientboundChunkDataLoopbackMixin",
+                            "d8_network.chunk_loopback.LevelChunkLoopbackMixin",
+                            "d8_network.chunk_loopback.LevelChunkSectionLoopbackMixin",
+                            "d8_network.chunk_loopback.PacketEncoderLoopbackMixin",
+                            "d8_network.chunk_loopback.PlayerChunkSenderLoopbackMixin")
+                    .summary(
+                            "Zero-wire singleplayer LocalChannel chunk and light loopback via immutable section snapshots, lazy wire fallback, and in-place client apply (V5-RFC-012).")
                     .build());
 
     private FeatureRegistry() {}

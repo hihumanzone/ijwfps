@@ -2,7 +2,7 @@
 
 A core principle of IJWFPS is **no sunk-cost fallacy**: every optimization—no matter how clever it looks on paper or how fast it runs in an isolated microbenchmark—must prove real in-game value and 1:1 vanilla parity under controlled Leave-One-Out (LOO) ablations. Anything that breaks parity, regresses real gameplay, or fails to beat measurement noise is permanently deleted from the codebase.
 
-This page documents every major optimization IJWFPS investigated and removed across **V3.0.1**, **V3.5.0**, and **V4.0.0**.
+This page documents every major optimization IJWFPS investigated and removed across **V3.0.1**, **V3.5.0**, **V4.0.0**, and **V5.0.0**.
 
 ---
 
@@ -49,13 +49,27 @@ During V4 development (Milestones `M1`–`M6`), every optimization candidate had
 
 ---
 
-## 4. Key JVM & Minecraft Engineering Takeaways
+## 4. All `5` Retired V5 Prototypes (`V5-RFC-004` through `V5-RFC-014`)
 
-These 11 retirements surfaced repeatable engineering lessons that now guide every IJWFPS change:
+During V5 development (Milestones `M1`–`M5`), every prototype was validated millisecond-first on both `Tier-H ZGC` and `Tier-L ZGC/G1` against strict kill criteria. **5 prototypes failed empirical verification** and had every line of code, mixin, bridge, and test completely deleted before release:
+
+| RFC | Prototype Feature ID | Milestone | Domain | Original Goal | Exact Measured Reason for Retirement |
+|---|---|---|---|---|---|
+| **`V5-RFC-004`** | `world.primitive_chunk_index` | `M2` | `D10` World & Chunks | Replace reference-keyed chunk lookup maps with a primitive `long[]` open-addressed index under ZGC (`8 B` references, no compressed oops). | Measured zero statistically meaningful MSPT or allocation gain on top of Lithium + V4's `8×8` spatial chunk cache (`server.chunk_cache_spatial`); extra synchronization surface was not justified. |
+| **`V5-RFC-006`** | `render.sodium_cull_tree_pool` | `M2` | `D5` Meshing & Culling | Pool intermediate section culling queue/tree arrays inside Sodium `0.9.4` async occlusion culling. | Paired `Tier-H` and `Tier-L` trials showed noise-level frame-time deltas on top of Sodium `0.9.4`'s existing async occlusion worker; deleted to avoid fragile companion coupling. |
+| **`V5-RFC-009`** | `vulkan.dead_clears_and_load_store_ops` | `M4` | `D3` Vulkan Backend | Strip redundant `VK_ATTACHMENT_LOAD_OP_CLEAR` and `STORE_OP_STORE` on transient RenderPearl render targets for iGPU bandwidth savings. | Live RenderPearl `26.4.1` pass audits and `Tier-L` Intel iGPU measurements confirmed Mojang's `26.4.1` frame graph already skips dead clears on the primary hot passes; net zero frame-time gain (`+0.0%`). |
+| **`V5-RFC-010`** | `boot.vulkan_pipeline_and_spirv_cache` | `M4` | `D1` Boot & Assets | Persist serialized `VkPipelineCache` and compiled SPIR-V blobs across restarts to cut cold-boot hitches. | NVIDIA and Intel Vulkan drivers already maintain persistent OS-level shader/pipeline caches; extra disk hashing and I/O added overhead on `W12_startup_reload` without reducing cold-boot time. |
+| **`V5-RFC-014`** | `render.entity_static_pose_mesh_cache` | `M5` | `D6` Entities | Cache transformed CPU vertex blocks keyed by quantized entity `ModelPart` pose angles to skip `ModelPart.compile` math. | Despite hitting ~45% of submits, regressed `Tier-H W2_entities` by **`+1.97%`** (`1.7589 → 1.7935 ms`, `P99 +7.7%`) and `Tier-L` `+0.07%` (`P99 +8.0%`): JFR proved CPU vertex replay (`9.62%`) + pose hashing (`4.18%`) + `@WrapOperation` bridge (`3.50%`) exceeded matrix-math savings due to the `~11 MB/frame` `BufferBuilder` memory bandwidth wall—directly motivating hardware GPU instancing ([`render.entity_gpu_part_instancing`](Opt-Entities-and-Particles#renderentity_gpu_part_instancing), `V5-RFC-015`). |
+
+---
+
+## 5. Key JVM & Minecraft Engineering Takeaways
+
+These 16 retirements across V4 and V5 surfaced repeatable engineering lessons that now guide every IJWFPS change:
 1. **Never grow FerriteCore-compacted objects (`RFC-021`, `RFC-016`):** Adding even 4–8 bytes to `BlockState` or `VisibilitySet` hurts L1/L2 cache density far more than the virtual call it avoids. Store metadata on low-cardinality types (`BlockBehaviour`, ~1,100 instances) or external ID-indexed arrays.
-2. **Beware breaking C2 monomorphic devirtualization or recursive inlining (`RFC-010`, `RFC-011`, `RFC-027`):** Subclassing a hot FastUtil container (`LongArrayFIFOQueue`) or putting `@WrapMethod` trampolines onto recursive/tiny methods (`ModelPart.render`, `extractShadow`) can turn a winning micro-optimization into a `-3%` to `-7%` net FPS loss.
-3. **Beware G1GC reference write barriers on reference-typed caches (`RFC-032`):** Caching an object reference in a tight loop incurs G1GC SATB/card-mark barriers on every miss; primitive caches (`byte`, `int`, `long`, `boolean`, value-only matrices) avoid them completely.
-4. **Always validate JMH wins in live in-game LOO runs (`RFC-041`):** A `17.77×` JMH win on `swapSectionMap` still lost `-5.5%` MSPT in live Minecraft due to pointer chasing on uncached reads. Only live paired ablations decide what ships.
+2. **Beware breaking C2 monomorphic devirtualization or recursive inlining (`RFC-010`, `RFC-011`, `RFC-027`):** Subclassing a hot FastUtil container (`LongArrayFIFOQueue`) or putting `@WrapMethod` trampolines onto recursive/tiny methods (`ModelPart.render`, `extractShadow`) can turn a winning micro-optimization into a `-3%` to `-7%` net FPS loss. V5 enforces an automated `< 325 B` HotSpot `FreqInlineSize` bytecode check in CI on all hot V5 methods.
+3. **Beware GC write barriers & CPU bandwidth walls (`RFC-032`, `V5-RFC-014`):** Caching object references in tight loops incurs GC barriers on misses, and CPU-side vertex caching (`V5-RFC-014`) still pays the `~11 MB/frame` vertex copy bandwidth wall; only moving transforms to the GPU via `64 B/instance` hardware instancing (`V5-RFC-015`) breaks that wall.
+4. **Always validate JMH and micro-benchmarks in live paired runs (`RFC-041`, `V5-RFC-009`, `V5-RFC-010`):** A `17.77×` JMH win (`RFC-041`) still lost `-5.5%` MSPT in live Minecraft due to pointer chasing on uncached reads. Only live paired multi-tier ablations decide what ships.
 
 ---
 

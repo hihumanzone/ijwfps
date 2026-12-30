@@ -45,3 +45,18 @@ accessible field net/minecraft/client/renderer/StagedVertexBuffer$Draw format Lc
 accessible field net/minecraft/client/renderer/StagedVertexBuffer$Draw primitiveTopology Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;
 accessible class net/minecraft/client/renderer/StagedVertexBuffer$GpuBufferPool$PendingRecycle
 accessible method net/minecraft/client/renderer/StagedVertexBuffer$GpuBufferPool$PendingRecycle <init> (Ljava/util/List;Lcom/mojang/renderpearl/api/commands/GpuFence;)V
+accessible field net/minecraft/client/renderer/texture/SpriteContents byMipLevel [Lcom/mojang/blaze3d/platform/NativeImage;
+accessible field net/minecraft/client/renderer/texture/TextureAtlasSprite padding I
+accessible class net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData$BlockEntityInfo
+accessible method net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData$BlockEntityInfo create (Lnet/minecraft/world/level/block/entity/BlockEntity;)Lnet/minecraft/network/protocol/game/ClientboundLevelChunkPacketData$BlockEntityInfo;
+accessible method net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData <init> (Ljava/util/Map;[BLjava/util/List;)V
+accessible field net/minecraft/world/level/chunk/PalettedContainer data Lnet/minecraft/world/level/chunk/PalettedContainer$Data;
+accessible field net/minecraft/server/network/ServerCommonPacketListenerImpl connection Lnet/minecraft/network/Connection;
+accessible field net/minecraft/network/Connection channel Lio/netty/channel/Channel;
+accessible field net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState itemTransform Lnet/minecraft/client/resources/model/cuboid/ItemTransform;
+accessible field net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState localTransform Lorg/joml/Matrix4f;
+accessible field net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState extents Ljava/util/function/Supplier;
+accessible field net/minecraft/client/model/geom/ModelPart cubes Ljava/util/List;
+accessible field net/minecraft/client/model/geom/ModelPart children Ljava/util/Map;
+accessible field net/minecraft/client/renderer/feature/RenderTypeFeatureRenderer groups Ljava/util/List;
+accessible field net/minecraft/client/renderer/rendertype/RenderType nonOitPipeline Lcom/mojang/blaze3d/pipeline/RenderPipeline;

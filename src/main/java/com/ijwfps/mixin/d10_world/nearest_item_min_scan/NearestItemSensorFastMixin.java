@@ -8,6 +8,7 @@ import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.sensing.NearestItemSensor;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -42,11 +43,19 @@ public abstract class NearestItemSensorFastMixin {
             ci.cancel();
             return;
         }
+        Vec3 bodyPos = body.position();
+        double bx = bodyPos.x;
+        double by = bodyPos.y;
+        double bz = bodyPos.z;
         ItemEntity best = null;
         double bestDistSq = IJWFPS_MAX_DIST_SQ;
         for (int i = 0; i < size; i++) {
             ItemEntity item = items.get(i);
-            double distSq = body.distanceToSqr(item);
+            Vec3 itemPos = item.position();
+            double dx = bx - itemPos.x;
+            double dy = by - itemPos.y;
+            double dz = bz - itemPos.z;
+            double distSq = dx * dx + dy * dy + dz * dz;
             if (!(distSq < bestDistSq)) {
                 continue;
             }

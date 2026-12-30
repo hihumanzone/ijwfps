@@ -4,16 +4,17 @@ IJWFPS is built to work **alongside** the modern Fabric performance ecosystem ra
 
 ---
 
-## Recommended Companion Stack (`16` Companion Mods + `IJWFPS`)
+## Recommended Companion Stack (`17` Companion Mods + `IJWFPS`)
 
-This is the exact `17`-mod stack validated and benchmarked for `IJWFPS 4.0.0`:
+This is the exact `18`-mod stack validated and benchmarked for `IJWFPS 5.0.0`:
 
 | Mod | Role in Stack | Tested Version |
 |---|---|---|
 | **Fabric API** | Core Fabric API & Renderer API (`fabric-renderer-api-v1`) | `0.170.1` |
 | **Sodium** | Modern terrain & chunk rendering engine | `0.9.4` |
+| **Iris** | Modern Vulkan/OpenGL shader pipeline (`shaders OFF` & `shaders ON`) | `1.12.5` |
 | **Lithium** | General server/world physics, AI, and chunk optimizations | `0.27.1` |
-| **ModernFix** | Memory savings, lazy resource/glyph loading, fast startup | `5.27.21-build.3` |
+| **ModernFix** | Memory savings, lazy resource/glyph loading, fast startup | `5.29.1-build.2` |
 | **FerriteCore** | Block-state & model memory footprint reduction | `9.0.0` |
 | **ImmediatelyFast** | Batched HUD, text, map, and immediate-mode rendering | `1.18.1` |
 | **Entity Culling** | Async ray-traced occlusion culling for hidden entities/block entities | `1.12.3` |
@@ -26,15 +27,18 @@ This is the exact `17`-mod stack validated and benchmarked for `IJWFPS 4.0.0`:
 | **Reese's Sodium Options** | Improved video settings UI for Sodium | `2.2.9` |
 | **Cloth Config** | Configuration library used by companion mods | `26.4.173` |
 | **Fast IP Ping** | Prevents multiplayer server-list reverse-DNS lookup stalls | `1.0.13` |
-| **I Just Want FPS (`IJWFPS`)** | Vulkan submission, zero-copy staging, Sodium/FRAPI/Lithium seams, UI/text, AI, lighting, worldgen, reloads | `4.0.0` |
+| **I Just Want FPS (`IJWFPS`)** | Hardware entity instancing, Vulkan submission, zero-copy staging, core arbitration, retained sign text, Sodium/FRAPI/Lithium seams, AI, CoW lighting, worldgen, loopback, reloads | `5.0.0` |
 
-> **Why isn't a config file needed?** When you drop IJWFPS into this stack, [`IjwfpsMixinPlugin`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/registry/IjwfpsMixinPlugin.java) activates `64/70` features and automatically disables the `6` vanilla-only features that overlap with `Sodium` or `Lithium`.
+> **Why isn't a config file needed?** When you drop IJWFPS into this stack, [`IjwfpsMixinPlugin`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/registry/IjwfpsMixinPlugin.java) activates `74/80` features and automatically disables the `6` vanilla-only features that overlap with `Sodium`, `Iris`, or `Lithium`.
 
 ---
 
-## Additional Compatible Mods
+## Backend, Runtime & Additional Mod Compatibility
 
-- **Iris Shaders** *(both shaders OFF and shaders ON)*: IJWFPS detects `iris` automatically and disables conflicting vanilla `BufferBuilder` / `ModelPart` hooks (`render.vanilla_buffer_builder`, `entity.vanilla_model_part_compile`) cleanly.
+- **Vulkan 1.2+, DXGI Present & OIT (`improvedTransparency`):** Full acceleration including `render.staged_direct_write` and `render.entity_gpu_part_instancing` (verified with both `preferDXGIPresent:true` and `improvedTransparency:true`).
+- **OpenGL Fallback (`GlBackend`):** Fully supported and verified on genuine `preferredGraphicsBackend:"opengl"` — Vulkan-specific features (`render.staged_direct_write`, `render.entity_gpu_part_instancing`) automatically yield to CPU paths with zero errors and `2/2` live reloads passing.
+- **Dual-GC (`ZGC` & `G1GC`):** Verified on both Mojang's official `26.4.1` `ZGC` + Compact Object Headers runtime and legacy third-party-launcher `G1GC`.
+- **Iris Shaders** *(both shaders OFF and shaders ON)*: IJWFPS detects `iris` automatically, disables conflicting vanilla `BufferBuilder` / `ModelPart` hooks (`render.vanilla_buffer_builder`, `entity.vanilla_model_part_compile`), and automatically yields `render.entity_gpu_part_instancing` whenever an Iris shaderpack is active.
 - **ScalableLux**: Compatible; lighting mixins preserve standard `LayerLightEngine` contracts.
 - **C2ME** & **VMP**: Compatible; worldgen scratch buffers use bounded worker-thread pools rather than shared mutable globals.
 

@@ -1,12 +1,14 @@
 package com.ijwfps.mixin.d6_entities.sodium_multi_quad_batch;
 
 import com.ijwfps.core.render.SodiumMultiQuadBatchEmitter;
+import com.ijwfps.engine.entity.EntityCacheLifecycle;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.List;
+import net.minecraft.client.renderer.feature.FeatureFrameContext;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
 import net.minecraft.client.renderer.feature.RenderTypeFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -15,6 +17,9 @@ import net.minecraft.client.resources.model.geometry.BakedQuad;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Batches contiguous same-{@link RenderType} quads inside {@link ItemFeatureRenderer#prepareMainSubmit}
@@ -30,6 +35,12 @@ public abstract class ItemFeatureRendererBatchMixin extends RenderTypeFeatureRen
     @Shadow
     private static int getLayerColorSafe(int[] tintLayers, BakedQuad.MaterialInfo materialInfo) {
         return -1;
+    }
+
+    @Inject(method = "buildGroup", at = @At("HEAD"))
+    private void ijwfps$syncEntityFrameEpoch(
+            FeatureFrameContext ctx, List<ItemFeatureRenderer.Submit> submits, CallbackInfo ci) {
+        EntityCacheLifecycle.syncFrame(ctx);
     }
 
     @WrapMethod(method = "prepareMainSubmit")

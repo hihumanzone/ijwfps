@@ -102,3 +102,41 @@ Phase 1 JFR profiling measured `SerializableChunkData.write()` allocating **`401
 - **JMH Microbenchmark (`M4MicroBenchmarks`, 20-state mixed section incl. `pack()`):** `35,016 → 23,472 B/op` (**`-33.0%`**, `-11,544 B/op` codec allocations eliminated; **`-100%`** `pack()` bypassed on uniform sections).
 - **S1 `MethodTiming` (`ChunkMap.save`):** **`-16.5%`** on `W8_entities_srv` (`40.80 → 34.05 µs`) and **`-11.9%`** on `W9_redstone` (`39.40 → 34.70 µs`).
 - **M4 Isolated LOO (`W10_lighting`):** Eliminated **`8.88%`** DFU `DataResult`/`ReferencePipeline` allocations (`8.88% → 0%`) and background-save GC pauses (`1 GC / 4 ms → 0 GC / 0 ms` in `2/2` trials). Verified 100% 3-way save/reload `SHA-256` parity.
+
+
+---
+
+## `net.singleplayer_chunk_loopback`
+
+> **Quick Summary (Plain English):** Skips redundant wire serialization and deserialization when streaming chunks and light between the integrated server and client in singleplayer, passing immutable section and light snapshots straight through Netty's in-memory `LocalChannel` in strict FIFO order.
+
+| Property | Value |
+|---|---|
+| **Feature ID** | `net.singleplayer_chunk_loopback` |
+| **Domain / Risk Band** | `D12` (`d12`) · `R3` (**`V5-RFC-012`**, V5 Milestone M4) |
+| **Environment** | Common + Client (strictly gated on singleplayer `Connection.isMemoryConnection()`) |
+| **Companion Conditions** | Never affects remote LAN/multiplayer TCP sockets; preserves Lithium `SectionData`, Sodium `ChunkTracker`, and Fabric chunk events |
+| **Dependencies (`dependsOn`)** | None |
+
+### How Vanilla Behaves
+Even in singleplayer, `PlayerChunkSender.sendChunk` serializes every `LevelChunkSection` into a `byte[]` buffer, expands uniform sky=15 light layers into 2,048-byte arrays, encodes the packet via Netty `PacketEncoder`, decodes it via `PacketDecoder` on the client side of `LocalChannel`, deserializes every block palette and biome section back into `LevelChunkSection`, and clones every light `byte[2048]` array again in `ClientPacketListener.readSectionList`.
+
+### Why That Is Slow
+Fast flight streams ~900+ chunks every 15 seconds, burning `164+ ms` CPU and `58+ MiB` of transient byte buffers, VarInt registry lookups, and ZGC barrier storms purely copying data inside the same JVM.
+
+### How IJWFPS Improves It
+When `connection.isMemoryConnection()` holds on a clean `LocalChannel` (no compression/encryption, `LocalFrameEncoder` present), `SingleplayerChunkLoopback` snapshots immutable `PalettedContainer.Data` + biomes + cloned heightmaps + server-thread `BlockEntity` update tags + COW-copied `DataLayer`s (preserving homogeneous sky=15 without 2,048-byte expansion), bypasses `PacketEncoder`/`PacketDecoder` while traversing `LocalChannel` FIFO intact, mutates existing client `LevelChunkSection`s in-place (resetting Lithium `SectionData` and EntityCulling dirty flags cleanly), and lazily materializes exact vanilla wire bytes if any mod calls `getReadBuffer()` or `STREAM_CODEC`.
+
+<details>
+<summary><strong>Technical Depth: Code References, Invariants &amp; Parity Guards</strong></summary>
+
+- **Mixins:**
+  - [`src/main/java/com/ijwfps/mixin/d8_network/chunk_loopback/PlayerChunkSenderLoopbackMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d8_network/chunk_loopback/PlayerChunkSenderLoopbackMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d8_network/chunk_loopback/ClientboundChunkDataLoopbackMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d8_network/chunk_loopback/ClientboundChunkDataLoopbackMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d8_network/chunk_loopback/PacketEncoderLoopbackMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d8_network/chunk_loopback/PacketEncoderLoopbackMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d8_network/chunk_loopback/LevelChunkSectionLoopbackMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d8_network/chunk_loopback/LevelChunkSectionLoopbackMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d8_network/chunk_loopback/LevelChunkLoopbackMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d8_network/chunk_loopback/LevelChunkLoopbackMixin.java)
+  - [`src/main/java/com/ijwfps/mixin/d8_network/chunk_loopback/ClientPacketListenerLoopbackMixin.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/mixin/d8_network/chunk_loopback/ClientPacketListenerLoopbackMixin.java)
+- **Engine & Bridges:** [`SingleplayerChunkLoopback.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/engine/net/SingleplayerChunkLoopback.java), [`IjwfpsLoopbackChunkPacketAccess.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/bridge/v5/IjwfpsLoopbackChunkPacketAccess.java), [`IjwfpsSectionLoopbackAccess.java`](https://github.com/hihumanzone/ijwfps/blob/main/src/main/java/com/ijwfps/bridge/v5/IjwfpsSectionLoopbackAccess.java).
+
+</details>

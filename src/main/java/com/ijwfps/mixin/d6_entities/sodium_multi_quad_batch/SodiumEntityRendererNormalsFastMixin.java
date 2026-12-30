@@ -1,6 +1,8 @@
 package com.ijwfps.mixin.d6_entities.sodium_multi_quad_batch;
 
+import com.ijwfps.core.render.CardinalNormalCache;
 import com.ijwfps.core.render.SodiumMultiQuadBatchEmitter;
+import com.ijwfps.engine.entity.EntityFastPathConfig;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -13,8 +15,8 @@ import org.spongepowered.asm.mixin.Unique;
 
 /**
  * Replaces {@link Matrix3f#equals(Object)} and 6× {@code MatrixHelper.transformNormal} calls inside
- * Sodium's {@code EntityRenderer.prepareNormalsIfChanged} with direct 9-float comparison and 3-axis
- * normal computation + {@code NormI8.flipPacked}.
+ * Sodium's {@code EntityRenderer.prepareNormalsIfChanged} with 4-slot L1d {@link CardinalNormalCache}
+ * (when {@code V5-RFC-013} is active) or direct 9-float comparison + 3-axis normal computation.
  */
 @Mixin(value = EntityRenderer.class, remap = false)
 public abstract class SodiumEntityRendererNormalsFastMixin {
@@ -56,6 +58,11 @@ public abstract class SodiumEntityRendererNormalsFastMixin {
     private static void ijwfps$prepareNormalsThreeAxis(PoseStack.Pose matrices, Operation<Void> original) {
         Matrix3f n = matrices.normal();
         boolean trusted = matrices.trustedNormals;
+        if (EntityFastPathConfig.isEnabled()) {
+            int[] cached = CardinalNormalCache.syncEntityNormals(n, trusted);
+            System.arraycopy(cached, 0, CUBE_FACE_NORMAL, 0, 6);
+            return;
+        }
         if (trusted == ijwfps$prevTrusted
                 && n.m00 == ijwfps$prevM00
                 && n.m01 == ijwfps$prevM01

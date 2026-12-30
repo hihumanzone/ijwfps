@@ -1,13 +1,13 @@
 package com.ijwfps.jmh;
 
-import com.ijwfps.core.render.FastMatrixRotate;
-import com.ijwfps.core.render.SodiumMultiQuadBatchEmitter;
-import java.util.SplittableRandom;
+import com.ijwfps.core.server.EntityDistanceSort;
+import com.ijwfps.core.v5.PagedCowLongMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
 import java.util.concurrent.TimeUnit;
-import net.caffeinemc.mods.sodium.api.math.MatrixHelper;
-import net.minecraft.core.Direction;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
+import net.minecraft.core.SectionPos;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -21,116 +21,159 @@ import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
 
 /**
- * S0 microbenchmarks for Milestone M2 hot inner loops (RFC-013 ZYX rotation and RFC-015 3-axis
- * cardinal normal transform).
+ * S0 Cold-Heap JMH microbenchmarks for Milestone M2 ({@code V5-RFC-003}, {@code V5-RFC-005}) —
+ * executed under BOTH {@code ZGC_OFFICIAL} and {@code G1_LEGACY}.
  */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
-@Warmup(iterations = 2, time = 500, timeUnit = TimeUnit.MILLISECONDS)
-@Measurement(iterations = 3, time = 500, timeUnit = TimeUnit.MILLISECONDS)
-@Fork(1)
-@State(Scope.Benchmark)
+@Warmup(iterations = 3, time = 1, timeUnit = TimeUnit.SECONDS)
+@Measurement(iterations = 5, time = 1, timeUnit = TimeUnit.SECONDS)
+@Fork(value = 1)
 public class M2MicroBenchmarks {
-    private static final int OPS = 1024;
-    private static final Direction[] SODIUM_CUBE_ORDER = {
-        Direction.DOWN, Direction.UP, Direction.EAST, Direction.NORTH, Direction.WEST, Direction.SOUTH
-    };
 
-    private float[] ax;
-    private float[] ay;
-    private float[] az;
-    private Matrix4f basePose;
-    private Matrix3f baseNorm;
-    private Matrix4f pose;
-    private Matrix3f norm;
-    private Matrix3f[] normalPool;
-    private int[] outNormals;
+    @State(Scope.Thread)
+    public static class LightSwapState {
+        static final int SECTION_COUNT = 12_800; // Matches RD 12 live W7_flight / W2_entities N=12,500-13,200
+        long[] allKeys;
+        long[] deltaKeys;
+        Object[] payloads;
+        Long2ObjectOpenHashMap<Object> fastutilMap;
+        PagedCowLongMap<Object> pagedMap;
+        int cursor;
 
-    @Setup(Level.Trial)
-    public void setup() {
-        SplittableRandom rng = new SplittableRandom(20261218L);
-        this.ax = new float[OPS];
-        this.ay = new float[OPS];
-        this.az = new float[OPS];
-        this.normalPool = new Matrix3f[OPS];
-        // Realistic entity ModelPart distribution: 70% 1-axis, 20% 2-axis, 10% 3-axis
-        for (int i = 0; i < OPS; i++) {
-            int bucket = i % 10;
-            if (bucket < 7) {
-                this.ax[i] = (float) ((rng.nextDouble() - 0.5) * 2.0);
-                this.ay[i] = 0.0F;
-                this.az[i] = 0.0F;
-            } else if (bucket < 9) {
-                this.ax[i] = (float) ((rng.nextDouble() - 0.5) * 1.5);
-                this.ay[i] = (float) ((rng.nextDouble() - 0.5) * 1.5);
-                this.az[i] = 0.0F;
-            } else {
-                this.ax[i] = (float) ((rng.nextDouble() - 0.5) * 1.5);
-                this.ay[i] = (float) ((rng.nextDouble() - 0.5) * 1.5);
-                this.az[i] = (float) ((rng.nextDouble() - 0.5) * 0.8);
+        @Setup(Level.Trial)
+        public void setup() {
+            Random rng = new Random(0x5A17L);
+            allKeys = new long[SECTION_COUNT];
+            payloads = new Object[64];
+            for (int i = 0; i < payloads.length; i++) {
+                payloads[i] = new byte[2048];
             }
-            this.normalPool[i] = new Matrix3f()
-                    .rotateZYX((float) (rng.nextDouble() * 6.28), (float) (rng.nextDouble() * 6.28), (float)
-                            (rng.nextDouble() * 6.28));
-        }
-        this.basePose = new Matrix4f().translate(1.5F, 2.0F, -3.5F).rotateY(0.8F);
-        this.baseNorm = new Matrix3f().rotateY(0.8F);
-        this.pose = new Matrix4f();
-        this.norm = new Matrix3f();
-        this.outNormals = new int[6];
-    }
-
-    @Benchmark
-    public float rfc013_baselineSodiumRotateZyx() {
-        float acc = 0.0F;
-        Matrix4f p = this.pose;
-        Matrix3f n = this.norm;
-        for (int i = 0; i < OPS; i++) {
-            p.set(this.basePose);
-            n.set(this.baseNorm);
-            p.rotateZYX(this.az[i], this.ay[i], this.ax[i]);
-            n.rotateZYX(this.az[i], this.ay[i], this.ax[i]);
-            acc += p.m00() + n.m22;
-        }
-        return acc;
-    }
-
-    @Benchmark
-    public float rfc013_ijwfpsFastMatrixRotateZyx() {
-        float acc = 0.0F;
-        Matrix4f p = this.pose;
-        Matrix3f n = this.norm;
-        for (int i = 0; i < OPS; i++) {
-            p.set(this.basePose);
-            n.set(this.baseNorm);
-            FastMatrixRotate.rotateZYX(p, n, this.az[i], this.ay[i], this.ax[i]);
-            acc += p.m00() + n.m22;
-        }
-        return acc;
-    }
-
-    @Benchmark
-    public int rfc015_baselineSixCardinalNormals() {
-        int acc = 0;
-        int[] out = this.outNormals;
-        for (int i = 0; i < OPS; i++) {
-            Matrix3f m = this.normalPool[i];
-            for (int f = 0; f < 6; f++) {
-                out[f] = MatrixHelper.transformNormal(m, true, SODIUM_CUBE_ORDER[f]);
+            fastutilMap = new Long2ObjectOpenHashMap<>(SECTION_COUNT);
+            pagedMap = new PagedCowLongMap<>();
+            int idx = 0;
+            for (int sx = -12; sx <= 12 && idx < SECTION_COUNT; sx++) {
+                for (int sz = -12; sz <= 12 && idx < SECTION_COUNT; sz++) {
+                    for (int sy = -4; sy <= 19 && idx < SECTION_COUNT; sy++) {
+                        long k = SectionPos.asLong(sx, sy, sz);
+                        allKeys[idx] = k;
+                        Object p = payloads[idx & 63];
+                        fastutilMap.put(k, p);
+                        pagedMap.put(k, p);
+                        idx++;
+                    }
+                }
             }
-            acc ^= out[0] ^ out[5];
+            deltaKeys = new long[16];
+            for (int i = 0; i < 16; i++) {
+                deltaKeys[i] = allKeys[rng.nextInt(SECTION_COUNT)];
+            }
         }
-        return acc;
     }
 
     @Benchmark
-    public int rfc015_ijwfpsThreeAxisCardinalNormals() {
-        int acc = 0;
-        int[] out = this.outNormals;
-        for (int i = 0; i < OPS; i++) {
-            SodiumMultiQuadBatchEmitter.computeSixCardinalNormals(this.normalPool[i], true, out);
-            acc ^= out[0] ^ out[5];
+    public Object rfc003_baseline_fastutilClone10Updates(LightSwapState s) {
+        int c = s.cursor++;
+        Object p = s.payloads[c & 63];
+        for (int i = 0; i < 10; i++) {
+            s.fastutilMap.put(s.deltaKeys[(c + i) & 15], p);
         }
-        return acc;
+        return s.fastutilMap.clone();
+    }
+
+    @Benchmark
+    public Object rfc003_pagedCowSnapshot10Updates(LightSwapState s) {
+        int c = s.cursor++;
+        Object p = s.payloads[c & 63];
+        for (int i = 0; i < 10; i++) {
+            s.pagedMap.put(s.deltaKeys[(c + i) & 15], p);
+        }
+        return s.pagedMap.snapshot();
+    }
+
+    @Benchmark
+    public long rfc003_baseline_fastutilRead64(LightSwapState s) {
+        long sum = 0;
+        int base = (s.cursor += 64) & 4095;
+        for (int i = 0; i < 64; i++) {
+            Object v = s.fastutilMap.get(s.allKeys[base + i]);
+            if (v != null) sum++;
+        }
+        return sum;
+    }
+
+    @Benchmark
+    public long rfc003_pagedCowRead64(LightSwapState s) {
+        long sum = 0;
+        int base = (s.cursor += 64) & 4095;
+        for (int i = 0; i < 64; i++) {
+            Object v = s.pagedMap.get(s.allKeys[base + i]);
+            if (v != null) sum++;
+        }
+        return sum;
+    }
+
+    @State(Scope.Thread)
+    public static class SortState {
+        static final int N = 64;
+        Object[] baseItems;
+        double[] keys;
+        List<Object> workList;
+        Object[] legacyObjs = new Object[N];
+        double[] legacyDists = new double[N];
+
+        @Setup(Level.Trial)
+        public void setup() {
+            Random rng = new Random(0xBEEFL);
+            baseItems = new Object[N];
+            keys = new double[N];
+            for (int i = 0; i < N; i++) {
+                baseItems[i] = new Object();
+                keys[i] = rng.nextDouble() * 1024.0;
+            }
+            workList = new ArrayList<>(N);
+            for (int i = 0; i < N; i++) {
+                workList.add(baseItems[i]);
+            }
+        }
+    }
+
+    @Benchmark
+    public Object rfc005_primitiveCycleSort64(SortState s) {
+        for (int i = 0; i < SortState.N; i++) {
+            s.workList.set(i, s.baseItems[i]);
+        }
+        EntityDistanceSort.sortByPrecomputedKeys(s.workList, s.keys);
+        return s.workList.get(0);
+    }
+
+    @Benchmark
+    public Object rfc005_baseline_oldGenObjectScratchSort64(SortState s) {
+        for (int i = 0; i < SortState.N; i++) {
+            s.workList.set(i, s.baseItems[i]);
+        }
+        double[] d = s.legacyDists;
+        Object[] o = s.legacyObjs;
+        for (int i = 0; i < SortState.N; i++) {
+            o[i] = s.workList.get(i);
+            d[i] = s.keys[i];
+        }
+        for (int i = 1; i < SortState.N; i++) {
+            double kd = d[i];
+            Object ko = o[i];
+            int j = i - 1;
+            while (j >= 0 && Double.compare(d[j], kd) > 0) {
+                d[j + 1] = d[j];
+                o[j + 1] = o[j];
+                j--;
+            }
+            d[j + 1] = kd;
+            o[j + 1] = ko;
+        }
+        for (int i = 0; i < SortState.N; i++) {
+            s.workList.set(i, o[i]);
+            o[i] = null;
+        }
+        return s.workList.get(0);
     }
 }

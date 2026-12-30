@@ -66,7 +66,7 @@ final class RegistryAndHygieneTest {
         }
 
         assertEquals(declaredInJson, declaredInRegistry, "ijwfps.mixins.json and FeatureRegistry must match 1:1");
-        assertEquals(155, declaredInRegistry.size());
+        assertEquals(188, declaredInRegistry.size());
     }
 
     @Test
@@ -75,7 +75,8 @@ final class RegistryAndHygieneTest {
                 "sodium", "0.9.4+mc26.4",
                 "moreculling", "1.10.0-beta.1",
                 "lithium", "0.27.1+mc26.4",
-                "modernfix", "5.27.21-build.3",
+                "modernfix", "5.29.1-build.2+mc26.4.1",
+                "entityculling", "1.12.3",
                 "fabric-renderer-api-v1", "18.0.6+d014d2f6ed"));
 
         FeatureResolver.ResolutionResult ok =

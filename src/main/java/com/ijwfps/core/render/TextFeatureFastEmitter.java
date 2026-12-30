@@ -5,6 +5,7 @@ import com.ijwfps.bridge.render.DirectBufferBuilderAccess;
 import com.ijwfps.bridge.render.FontFastAccess;
 import com.ijwfps.bridge.render.FontSetAsciiCache;
 import com.ijwfps.bridge.render.GlyphRendererAccess;
+import com.ijwfps.engine.text.RetainedTextQuadCache;
 import com.mojang.blaze3d.font.GlyphInfo;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -22,6 +23,7 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.FormattedCharSink;
 import org.joml.Matrix4f;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Single-pass direct text and 8x-outline emitter for {@code TextFeatureRenderer.renderText}.
@@ -64,6 +66,38 @@ public final class TextFeatureFastEmitter {
             int outlineColor) {
         if (!RenderThreadStack.isRenderThreadFast() || !(font instanceof FontFastAccess fontAccess)) {
             return false;
+        }
+        if (RetainedTextQuadCache.isEnabledAndActive() && RetainedTextQuadCache.isSafeImmutableSequence(str)) {
+            try {
+                Font.DisplayMode dm =
+                        outlineColor != 0 ? Font.DisplayMode.POLYGON_OFFSET : glyphRenderer.ijwfps$displayMode();
+                RetainedTextQuadCache.CompiledEntry entry = getOrCompileRetained(
+                        font,
+                        fontAccess,
+                        str,
+                        startX,
+                        startY,
+                        baseColor,
+                        dropShadow,
+                        backgroundColor,
+                        outlineColor,
+                        dm);
+                if (entry != null) {
+                    Matrix4f pose = glyphRenderer.ijwfps$pose();
+                    int light = glyphRenderer.ijwfps$lightCoords();
+                    if (outlineColor != 0) {
+                        glyphRenderer.ijwfps$setDisplayMode(Font.DisplayMode.NORMAL);
+                        if (!RetainedTextQuadCache.tryEmitOutline(entry, glyphRenderer, pose, light)) {
+                            return false;
+                        }
+                        glyphRenderer.ijwfps$setDisplayMode(Font.DisplayMode.POLYGON_OFFSET);
+                        return RetainedTextQuadCache.tryEmitMain(entry, glyphRenderer, pose, light);
+                    }
+                    return RetainedTextQuadCache.tryEmitMain(entry, glyphRenderer, pose, light);
+                }
+            } catch (Throwable t) {
+                RetainedTextQuadCache.tripBreaker("runtime exception in tryRenderText", t);
+            }
         }
         Scratch scratch = RENDER_SCRATCH;
         if (scratch.inUse) {
@@ -240,6 +274,884 @@ public final class TextFeatureFastEmitter {
             scratch.clearRefs();
             scratch.inUse = false;
         }
+    }
+
+    /**
+     * Emits ONLY the {@code NORMAL} 8x outline pass of a glowing text submit ({@code V5-RFC-007}
+     * solo mode when {@code V5-RFC-008} retained caching is disabled).
+     */
+    public static boolean tryRenderOutlineOnly(
+            Font font,
+            GlyphRendererAccess glyphRenderer,
+            FormattedCharSequence str,
+            float startX,
+            float startY,
+            int baseColor,
+            int outlineColor) {
+        if (!RenderThreadStack.isRenderThreadFast() || !(font instanceof FontFastAccess fontAccess)) {
+            return false;
+        }
+        Scratch scratch = RENDER_SCRATCH;
+        if (scratch.inUse) {
+            return false;
+        }
+        scratch.inUse = true;
+        try {
+            if (!scratch.decode(fontAccess, str, startX, startY, baseColor, false, 0, outlineColor)) {
+                return false;
+            }
+            glyphRenderer.ijwfps$setDisplayMode(Font.DisplayMode.NORMAL);
+            if (scratch.glyphCount > 0) {
+                Matrix4f pose = glyphRenderer.ijwfps$pose();
+                emitOutline8x(
+                        scratch,
+                        glyphRenderer,
+                        pose,
+                        pose.m00(),
+                        pose.m01(),
+                        pose.m02(),
+                        pose.m10(),
+                        pose.m11(),
+                        pose.m12(),
+                        pose.m20(),
+                        pose.m21(),
+                        pose.m22(),
+                        pose.m30(),
+                        pose.m31(),
+                        pose.m32(),
+                        startY,
+                        outlineColor,
+                        glyphRenderer.ijwfps$lightCoords());
+            }
+            return true;
+        } finally {
+            scratch.clearRefs();
+            scratch.inUse = false;
+        }
+    }
+
+    /**
+     * Emits ONLY the {@code POLYGON_OFFSET} foreground + effects pass of a glowing text submit
+     * ({@code V5-RFC-007} solo mode when {@code V5-RFC-008} retained caching is disabled).
+     */
+    public static boolean tryRenderMainOnly(
+            Font font,
+            GlyphRendererAccess glyphRenderer,
+            FormattedCharSequence str,
+            float startX,
+            float startY,
+            int baseColor,
+            int outlineColor) {
+        if (!RenderThreadStack.isRenderThreadFast() || !(font instanceof FontFastAccess fontAccess)) {
+            return false;
+        }
+        Scratch scratch = RENDER_SCRATCH;
+        if (scratch.inUse) {
+            return false;
+        }
+        scratch.inUse = true;
+        try {
+            if (!scratch.decode(fontAccess, str, startX, startY, baseColor, false, 0, outlineColor)) {
+                return false;
+            }
+            glyphRenderer.ijwfps$setDisplayMode(Font.DisplayMode.POLYGON_OFFSET);
+            Matrix4f pose = glyphRenderer.ijwfps$pose();
+            int light = glyphRenderer.ijwfps$lightCoords();
+            float m00 = pose.m00(), m01 = pose.m01(), m02 = pose.m02();
+            float m10 = pose.m10(), m11 = pose.m11(), m12 = pose.m12();
+            float m20 = pose.m20(), m21 = pose.m21(), m22 = pose.m22();
+            float m30 = pose.m30(), m31 = pose.m31(), m32 = pose.m32();
+            if (scratch.glyphCount > 0) {
+                emitMainPass(
+                        scratch,
+                        glyphRenderer,
+                        Font.DisplayMode.POLYGON_OFFSET,
+                        pose,
+                        m00,
+                        m01,
+                        m02,
+                        m10,
+                        m11,
+                        m12,
+                        m20,
+                        m21,
+                        m22,
+                        m30,
+                        m31,
+                        m32,
+                        startY,
+                        light);
+            }
+            if (scratch.effectCount > 0) {
+                emitEffects(
+                        scratch,
+                        fontAccess.ijwfps$getWhiteEffect(),
+                        glyphRenderer,
+                        Font.DisplayMode.POLYGON_OFFSET,
+                        pose,
+                        m00,
+                        m01,
+                        m02,
+                        m10,
+                        m11,
+                        m12,
+                        m20,
+                        m21,
+                        m22,
+                        m30,
+                        m31,
+                        m32,
+                        light);
+            }
+            return true;
+        } finally {
+            scratch.clearRefs();
+            scratch.inUse = false;
+        }
+    }
+
+    /**
+     * Looks up or compiles an immutable local-space {@link RetainedTextQuadCache.CompiledEntry}
+     * for {@code str} ({@code V5-RFC-008}). Returns {@code null} if {@code str} cannot be cached
+     * (obfuscated {@code §k}, custom glyph, custom effect, mutable sequence, or re-entrant call).
+     */
+    public static RetainedTextQuadCache.@Nullable CompiledEntry getOrCompileRetained(
+            Font font,
+            FontFastAccess fontAccess,
+            FormattedCharSequence str,
+            float startX,
+            float startY,
+            int baseColor,
+            boolean dropShadow,
+            int backgroundColor,
+            int outlineColor,
+            Font.DisplayMode displayMode) {
+        if (!RetainedTextQuadCache.isSafeImmutableSequence(str)) {
+            return null;
+        }
+        boolean hasOutline = outlineColor != 0;
+        boolean effectiveDropShadow = !hasOutline && dropShadow;
+        int effectiveBg = hasOutline ? 0 : backgroundColor;
+        int dmOrd = hasOutline ? Font.DisplayMode.POLYGON_OFFSET.ordinal() : displayMode.ordinal();
+
+        RetainedTextQuadCache.CompiledEntry cached = RetainedTextQuadCache.lookup(
+                font, str, startX, startY, baseColor, effectiveDropShadow, effectiveBg, outlineColor, dmOrd);
+        if (cached != null) {
+            return cached;
+        }
+
+        Scratch scratch = RENDER_SCRATCH;
+        if (scratch.inUse) {
+            return null;
+        }
+        scratch.inUse = true;
+        try {
+            if (!scratch.decode(
+                    fontAccess, str, startX, startY, baseColor, effectiveDropShadow, effectiveBg, outlineColor)) {
+                return null;
+            }
+            EffectGlyph whiteEffect = fontAccess.ijwfps$getWhiteEffect();
+            BakedSheetGlyphFastAccess whiteSheet = whiteEffect instanceof BakedSheetGlyphFastAccess g ? g : null;
+            if ((scratch.hasBackground || scratch.effectCount > 0) && whiteSheet == null) {
+                return null;
+            }
+
+            int xBits = Float.floatToRawIntBits(startX);
+            int yBits = Float.floatToRawIntBits(startY);
+            int hash = RetainedTextQuadCache.computeKeyHash(
+                    font, str, xBits, yBits, baseColor, effectiveDropShadow, effectiveBg, outlineColor, dmOrd);
+            Font.DisplayMode mainMode = hasOutline ? Font.DisplayMode.POLYGON_OFFSET : displayMode;
+
+            // Compact 1x shared fast path (24 B/char, L2-resident, verified 100% IEEE-754 bit-exact)
+            RetainedTextQuadCache.CompiledEntry compiled = tryBuildCompactEntry(
+                    scratch,
+                    hash,
+                    RetainedTextQuadCache.currentAtlasEpoch(),
+                    font,
+                    str,
+                    xBits,
+                    yBits,
+                    startY,
+                    baseColor,
+                    effectiveDropShadow,
+                    effectiveBg,
+                    outlineColor,
+                    dmOrd,
+                    mainMode);
+            if (compiled == null) {
+                RetainedTextQuadCache.QuadBatch outlineBatch =
+                        hasOutline && scratch.glyphCount > 0 ? buildOutlineBatch(scratch, startY, outlineColor) : null;
+                RetainedTextQuadCache.QuadBatch mainBatch =
+                        buildMainBatch(scratch, whiteSheet, mainMode, startY, effectiveBg);
+                compiled = new RetainedTextQuadCache.CompiledEntry(
+                        hash,
+                        RetainedTextQuadCache.currentAtlasEpoch(),
+                        font,
+                        str,
+                        xBits,
+                        yBits,
+                        baseColor,
+                        effectiveDropShadow,
+                        effectiveBg,
+                        outlineColor,
+                        dmOrd,
+                        outlineBatch,
+                        mainBatch);
+            }
+            RetainedTextQuadCache.store(compiled);
+            return compiled;
+        } finally {
+            scratch.clearRefs();
+            scratch.inUse = false;
+        }
+    }
+
+    /**
+     * Builds the compact 1x shared L2-resident entry when every glyph in {@code s} is plain planar
+     * {@code z = 0} with identical {@code (up, down)}, single sheet, and compile-time verified
+     * IEEE-754 associative offset addition ({@code (x + xo) + bound == (x + bound) + xo}).
+     */
+    private static RetainedTextQuadCache.@Nullable CompiledEntry tryBuildCompactEntry(
+            Scratch s,
+            int hash,
+            int atlasEpoch,
+            Font font,
+            FormattedCharSequence str,
+            int xBits,
+            int yBits,
+            float baseY,
+            int baseColor,
+            boolean effectiveDropShadow,
+            int effectiveBg,
+            int outlineColor,
+            int dmOrd,
+            Font.DisplayMode mainMode) {
+        int count = s.glyphCount;
+        if (count <= 0 || s.hasBackground || s.effectCount > 0) {
+            return null;
+        }
+        boolean hasOutline = outlineColor != 0;
+        BakedSheetGlyph[] glyphs = s.glyphs;
+        float[] xs = s.xs;
+        int[] mainColors = s.mainColors;
+        int[] mainShadows = s.mainShadowColors;
+        int[] outlineShadows = s.outlineShadowColors;
+        float[] shadowOffsets = s.shadowOffsets;
+        byte[] flags = s.styleFlags;
+
+        BakedSheetGlyphFastAccess first = (BakedSheetGlyphFastAccess) glyphs[0];
+        float refUp = first.ijwfps$up();
+        float refDown = first.ijwfps$down();
+        int refUpBits = Float.floatToRawIntBits(refUp);
+        int refDownBits = Float.floatToRawIntBits(refDown);
+        float baseY0 = baseY + refUp;
+        float baseY1 = baseY + refDown;
+        if (hasOutline) {
+            // Verify exact IEEE-754 invariance for yo in {-1, 0, +1} (including signed zero!)
+            for (int yo = -1; yo <= 1; yo++) {
+                float fyo = yo;
+                if (Float.floatToRawIntBits((baseY + fyo) + refUp) != Float.floatToRawIntBits(baseY0 + fyo)
+                        || Float.floatToRawIntBits((baseY + fyo) + refDown) != Float.floatToRawIntBits(baseY1 + fyo)) {
+                    return null;
+                }
+            }
+        } else {
+            if (Float.floatToRawIntBits(baseY0 + 0.0F) != Float.floatToRawIntBits(baseY0)
+                    || Float.floatToRawIntBits(baseY1 + 0.0F) != Float.floatToRawIntBits(baseY1)) {
+                return null;
+            }
+        }
+
+        RenderType outlineRt = hasOutline ? first.ijwfps$selectRenderType(Font.DisplayMode.NORMAL) : null;
+        RenderType mainRt = first.ijwfps$selectRenderType(mainMode);
+        int firstMainAbgr = DirectVertexFormats.argbToAbgr(mainColors[0]);
+        boolean uniformMainColor = true;
+
+        for (int i = 0; i < count; i++) {
+            if (flags[i] != 0 || mainShadows[i] != 0 || (hasOutline && outlineShadows[i] != 0)) {
+                return null;
+            }
+            BakedSheetGlyphFastAccess g = (BakedSheetGlyphFastAccess) glyphs[i];
+            if (Float.floatToRawIntBits(g.ijwfps$up()) != refUpBits
+                    || Float.floatToRawIntBits(g.ijwfps$down()) != refDownBits) {
+                return null;
+            }
+            if (hasOutline) {
+                if (shadowOffsets[i] != 1.0F || g.ijwfps$selectRenderType(Font.DisplayMode.NORMAL) != outlineRt) {
+                    return null;
+                }
+            }
+            if (g.ijwfps$selectRenderType(mainMode) != mainRt) {
+                return null;
+            }
+            float x = xs[i];
+            float left = g.ijwfps$left();
+            float right = g.ijwfps$right();
+            float x0 = x + left;
+            float x1 = x + right;
+            if (hasOutline) {
+                for (int xo = -1; xo <= 1; xo++) {
+                    float fxo = xo;
+                    if (Float.floatToRawIntBits((x + fxo) + left) != Float.floatToRawIntBits(x0 + fxo)
+                            || Float.floatToRawIntBits((x + fxo) + right) != Float.floatToRawIntBits(x1 + fxo)) {
+                        return null;
+                    }
+                }
+            } else {
+                if (Float.floatToRawIntBits(x0 + 0.0F) != Float.floatToRawIntBits(x0)
+                        || Float.floatToRawIntBits(x1 + 0.0F) != Float.floatToRawIntBits(x1)) {
+                    return null;
+                }
+            }
+            if (DirectVertexFormats.argbToAbgr(mainColors[i]) != firstMainAbgr) {
+                uniformMainColor = false;
+            }
+        }
+
+        float[] compact6 = new float[count * 6];
+        int[] mainAbgrs = uniformMainColor ? null : new int[count];
+        for (int i = 0, o = 0; i < count; i++, o += 6) {
+            BakedSheetGlyphFastAccess g = (BakedSheetGlyphFastAccess) glyphs[i];
+            float x = xs[i];
+            compact6[o] = x + g.ijwfps$left();
+            compact6[o + 1] = x + g.ijwfps$right();
+            compact6[o + 2] = g.ijwfps$u0();
+            compact6[o + 3] = g.ijwfps$v0();
+            compact6[o + 4] = g.ijwfps$u1();
+            compact6[o + 5] = g.ijwfps$v1();
+            if (mainAbgrs != null) {
+                mainAbgrs[i] = DirectVertexFormats.argbToAbgr(mainColors[i]);
+            }
+        }
+
+        return new RetainedTextQuadCache.CompiledEntry(
+                hash,
+                atlasEpoch,
+                font,
+                str,
+                xBits,
+                yBits,
+                baseColor,
+                effectiveDropShadow,
+                effectiveBg,
+                outlineColor,
+                dmOrd,
+                compact6,
+                count,
+                baseY0,
+                baseY1,
+                hasOutline ? DirectVertexFormats.argbToAbgr(outlineColor) : 0,
+                firstMainAbgr,
+                mainAbgrs,
+                outlineRt,
+                mainRt);
+    }
+
+    private static RetainedTextQuadCache.QuadBatch buildOutlineBatch(Scratch s, float baseY, int outlineColor) {
+        int count = s.glyphCount;
+        BakedSheetGlyph[] glyphs = s.glyphs;
+        float[] xs = s.xs;
+        int[] outlineShadows = s.outlineShadowColors;
+        float[] boldOffsets = s.boldOffsets;
+        float[] shadowOffsets = s.shadowOffsets;
+        byte[] flags = s.styleFlags;
+        int outlineAbgr = DirectVertexFormats.argbToAbgr(outlineColor);
+
+        RenderType firstRt = ((BakedSheetGlyphFastAccess) glyphs[0]).ijwfps$selectRenderType(Font.DisplayMode.NORMAL);
+        boolean singleSheet = true;
+        boolean allPlanarZ0 = true;
+        boolean uniformColor = true;
+        int quadsPerPass = 0;
+
+        for (int i = 0; i < count; i++) {
+            BakedSheetGlyphFastAccess g = (BakedSheetGlyphFastAccess) glyphs[i];
+            if (g.ijwfps$selectRenderType(Font.DisplayMode.NORMAL) != firstRt) {
+                singleSheet = false;
+            }
+            byte f = flags[i];
+            boolean bold = (f & FLAG_BOLD) != 0;
+            boolean italic = (f & FLAG_ITALIC) != 0;
+            boolean hasShadow = outlineShadows[i] != 0;
+            if (bold || italic || hasShadow) {
+                allPlanarZ0 = false;
+            }
+            if (hasShadow) {
+                uniformColor = false;
+            }
+            quadsPerPass += hasShadow ? (bold ? 4 : 2) : (bold ? 2 : 1);
+        }
+
+        int totalQuads = quadsPerPass * 8;
+        RenderType[] perQuadRts = singleSheet ? null : new RenderType[totalQuads];
+        if (allPlanarZ0) {
+            float[] planar = new float[totalQuads * 8];
+            int q = 0;
+            int out = 0;
+            for (int pass = 0; pass < 8; pass++) {
+                int xo = OUTLINE_XO[pass];
+                int yo = OUTLINE_YO[pass];
+                for (int i = 0; i < count; i++) {
+                    BakedSheetGlyphFastAccess g = (BakedSheetGlyphFastAccess) glyphs[i];
+                    float sOff = shadowOffsets[i];
+                    float gx = xs[i] + xo * sOff;
+                    float gy = baseY + yo * sOff;
+                    planar[out++] = gx + g.ijwfps$left();
+                    planar[out++] = gy + g.ijwfps$up();
+                    planar[out++] = gx + g.ijwfps$right();
+                    planar[out++] = gy + g.ijwfps$down();
+                    planar[out++] = g.ijwfps$u0();
+                    planar[out++] = g.ijwfps$v0();
+                    planar[out++] = g.ijwfps$u1();
+                    planar[out++] = g.ijwfps$v1();
+                    if (perQuadRts != null) {
+                        perQuadRts[q] = g.ijwfps$selectRenderType(Font.DisplayMode.NORMAL);
+                    }
+                    q++;
+                }
+            }
+            return new RetainedTextQuadCache.QuadBatch(
+                    totalQuads,
+                    singleSheet ? firstRt : null,
+                    perQuadRts,
+                    true,
+                    uniformColor,
+                    outlineAbgr,
+                    planar,
+                    null,
+                    null,
+                    null);
+        }
+
+        float[] full = new float[totalQuads * 11];
+        int[] abgrs = new int[totalQuads];
+        byte[] kinds = new byte[totalQuads];
+        int q = 0;
+        for (int pass = 0; pass < 8; pass++) {
+            int xo = OUTLINE_XO[pass];
+            int yo = OUTLINE_YO[pass];
+            for (int i = 0; i < count; i++) {
+                BakedSheetGlyphFastAccess g = (BakedSheetGlyphFastAccess) glyphs[i];
+                RenderType rt = perQuadRts != null ? g.ijwfps$selectRenderType(Font.DisplayMode.NORMAL) : null;
+                float sOff = shadowOffsets[i];
+                byte f = flags[i];
+                q = appendCharToFullBatch(
+                        full,
+                        abgrs,
+                        kinds,
+                        perQuadRts,
+                        q,
+                        rt,
+                        g,
+                        xs[i] + xo * sOff,
+                        baseY + yo * sOff,
+                        outlineAbgr,
+                        outlineShadows[i],
+                        (f & FLAG_BOLD) != 0,
+                        (f & FLAG_ITALIC) != 0,
+                        boldOffsets[i],
+                        sOff);
+            }
+        }
+        return new RetainedTextQuadCache.QuadBatch(
+                totalQuads, singleSheet ? firstRt : null, perQuadRts, false, false, 0, null, full, abgrs, kinds);
+    }
+
+    private static RetainedTextQuadCache.@Nullable QuadBatch buildMainBatch(
+            Scratch s,
+            @Nullable BakedSheetGlyphFastAccess whiteSheet,
+            Font.DisplayMode displayMode,
+            float baseY,
+            int effectiveBg) {
+        int glyphCount = s.glyphCount;
+        int effectCount = s.effectCount;
+        boolean hasBg = s.hasBackground;
+        if (glyphCount == 0 && effectCount == 0 && !hasBg) {
+            return null;
+        }
+
+        BakedSheetGlyph[] glyphs = s.glyphs;
+        float[] xs = s.xs;
+        int[] mainColors = s.mainColors;
+        int[] mainShadows = s.mainShadowColors;
+        float[] boldOffsets = s.boldOffsets;
+        float[] shadowOffsets = s.shadowOffsets;
+        byte[] flags = s.styleFlags;
+
+        int totalQuads = hasBg ? 1 : 0;
+        boolean allPlanarZ0 = !hasBg && effectCount == 0;
+        RenderType firstRt = null;
+        boolean singleSheet = true;
+        boolean uniformColor = !hasBg && effectCount == 0;
+        int firstAbgr = 0;
+
+        if (hasBg && whiteSheet != null) {
+            firstRt = whiteSheet.ijwfps$selectRenderType(displayMode);
+        }
+        for (int i = 0; i < glyphCount; i++) {
+            BakedSheetGlyphFastAccess g = (BakedSheetGlyphFastAccess) glyphs[i];
+            RenderType rt = g.ijwfps$selectRenderType(displayMode);
+            if (firstRt == null) {
+                firstRt = rt;
+            } else if (rt != firstRt) {
+                singleSheet = false;
+            }
+            byte f = flags[i];
+            boolean bold = (f & FLAG_BOLD) != 0;
+            boolean italic = (f & FLAG_ITALIC) != 0;
+            boolean hasShadow = mainShadows[i] != 0;
+            if (bold || italic || hasShadow) {
+                allPlanarZ0 = false;
+            }
+            int abgr = DirectVertexFormats.argbToAbgr(mainColors[i]);
+            if (i == 0) {
+                firstAbgr = abgr;
+            } else if (abgr != firstAbgr) {
+                uniformColor = false;
+            }
+            if (hasShadow) {
+                uniformColor = false;
+            }
+            totalQuads += hasShadow ? (bold ? 4 : 2) : (bold ? 2 : 1);
+        }
+        if (effectCount > 0 && whiteSheet != null) {
+            RenderType effRt = whiteSheet.ijwfps$selectRenderType(displayMode);
+            if (firstRt == null) {
+                firstRt = effRt;
+            } else if (effRt != firstRt) {
+                singleSheet = false;
+            }
+            for (int i = 0; i < effectCount; i++) {
+                totalQuads += s.effectShadowColors[i] != 0 ? 2 : 1;
+            }
+        }
+
+        RenderType[] perQuadRts = singleSheet ? null : new RenderType[totalQuads];
+        if (allPlanarZ0) {
+            float[] planar = new float[totalQuads * 8];
+            int[] abgrs = uniformColor ? null : new int[totalQuads];
+            int out = 0;
+            for (int i = 0; i < glyphCount; i++) {
+                BakedSheetGlyphFastAccess g = (BakedSheetGlyphFastAccess) glyphs[i];
+                float gx = xs[i];
+                planar[out++] = gx + g.ijwfps$left();
+                planar[out++] = baseY + g.ijwfps$up();
+                planar[out++] = gx + g.ijwfps$right();
+                planar[out++] = baseY + g.ijwfps$down();
+                planar[out++] = g.ijwfps$u0();
+                planar[out++] = g.ijwfps$v0();
+                planar[out++] = g.ijwfps$u1();
+                planar[out++] = g.ijwfps$v1();
+                if (abgrs != null) {
+                    abgrs[i] = DirectVertexFormats.argbToAbgr(mainColors[i]);
+                }
+                if (perQuadRts != null) {
+                    perQuadRts[i] = g.ijwfps$selectRenderType(displayMode);
+                }
+            }
+            return new RetainedTextQuadCache.QuadBatch(
+                    totalQuads,
+                    singleSheet ? firstRt : null,
+                    perQuadRts,
+                    true,
+                    uniformColor,
+                    firstAbgr,
+                    planar,
+                    null,
+                    abgrs,
+                    null);
+        }
+
+        float[] full = new float[totalQuads * 11];
+        int[] abgrs = new int[totalQuads];
+        byte[] kinds = new byte[totalQuads];
+        int q = 0;
+        if (hasBg && whiteSheet != null) {
+            RenderType bgRt = perQuadRts != null ? whiteSheet.ijwfps$selectRenderType(displayMode) : null;
+            q = appendEffectToFullBatch(
+                    full,
+                    abgrs,
+                    kinds,
+                    perQuadRts,
+                    q,
+                    bgRt,
+                    whiteSheet,
+                    s.bgLeft,
+                    s.bgTop,
+                    s.bgRight,
+                    s.bgBottom,
+                    0.0F,
+                    -0.01F,
+                    DirectVertexFormats.argbToAbgr(effectiveBg));
+        }
+        for (int i = 0; i < glyphCount; i++) {
+            BakedSheetGlyphFastAccess g = (BakedSheetGlyphFastAccess) glyphs[i];
+            RenderType rt = perQuadRts != null ? g.ijwfps$selectRenderType(displayMode) : null;
+            byte f = flags[i];
+            q = appendCharToFullBatch(
+                    full,
+                    abgrs,
+                    kinds,
+                    perQuadRts,
+                    q,
+                    rt,
+                    g,
+                    xs[i],
+                    baseY,
+                    DirectVertexFormats.argbToAbgr(mainColors[i]),
+                    mainShadows[i],
+                    (f & FLAG_BOLD) != 0,
+                    (f & FLAG_ITALIC) != 0,
+                    boldOffsets[i],
+                    shadowOffsets[i]);
+        }
+        if (effectCount > 0 && whiteSheet != null) {
+            RenderType effRt = perQuadRts != null ? whiteSheet.ijwfps$selectRenderType(displayMode) : null;
+            for (int i = 0; i < effectCount; i++) {
+                float curDepth = 0.01F;
+                if (s.effectShadowColors[i] != 0) {
+                    q = appendEffectToFullBatch(
+                            full,
+                            abgrs,
+                            kinds,
+                            perQuadRts,
+                            q,
+                            effRt,
+                            whiteSheet,
+                            s.effectX0[i],
+                            s.effectY0[i],
+                            s.effectX1[i],
+                            s.effectY1[i],
+                            s.effectShadowOffsets[i],
+                            curDepth,
+                            DirectVertexFormats.argbToAbgr(s.effectShadowColors[i]));
+                    curDepth += 0.03F;
+                }
+                q = appendEffectToFullBatch(
+                        full,
+                        abgrs,
+                        kinds,
+                        perQuadRts,
+                        q,
+                        effRt,
+                        whiteSheet,
+                        s.effectX0[i],
+                        s.effectY0[i],
+                        s.effectX1[i],
+                        s.effectY1[i],
+                        0.0F,
+                        curDepth,
+                        DirectVertexFormats.argbToAbgr(s.effectColors[i]));
+            }
+        }
+        return new RetainedTextQuadCache.QuadBatch(
+                totalQuads, singleSheet ? firstRt : null, perQuadRts, false, false, 0, null, full, abgrs, kinds);
+    }
+
+    private static int appendCharToFullBatch(
+            float[] full,
+            int[] abgrs,
+            byte[] kinds,
+            @Nullable RenderType[] perQuadRts,
+            int q,
+            @Nullable RenderType rt,
+            BakedSheetGlyphFastAccess g,
+            float x,
+            float y,
+            int mainAbgr,
+            int shadowColor,
+            boolean bold,
+            boolean italic,
+            float boldOffset,
+            float shadowOffset) {
+        float shearY0 = italic ? g.ijwfps$shearTop() : 0.0F;
+        float shearY1 = italic ? g.ijwfps$shearBottom() : 0.0F;
+        float thick = bold ? 0.1F : 0.0F;
+        float left = g.ijwfps$left();
+        float right = g.ijwfps$right();
+        float up = g.ijwfps$up();
+        float down = g.ijwfps$down();
+        float u0 = g.ijwfps$u0();
+        float u1 = g.ijwfps$u1();
+        float v0 = g.ijwfps$v0();
+        float v1 = g.ijwfps$v1();
+        float depth = 0.0F;
+
+        if (shadowColor != 0) {
+            int shadowAbgr = DirectVertexFormats.argbToAbgr(shadowColor);
+            q = appendGlyphQuadToFull(
+                    full,
+                    abgrs,
+                    kinds,
+                    perQuadRts,
+                    q,
+                    rt,
+                    x + shadowOffset,
+                    y + shadowOffset,
+                    0.0F,
+                    left,
+                    right,
+                    up,
+                    down,
+                    u0,
+                    u1,
+                    v0,
+                    v1,
+                    shearY0,
+                    shearY1,
+                    thick,
+                    shadowAbgr);
+            if (bold) {
+                q = appendGlyphQuadToFull(
+                        full,
+                        abgrs,
+                        kinds,
+                        perQuadRts,
+                        q,
+                        rt,
+                        x + boldOffset + shadowOffset,
+                        y + shadowOffset,
+                        0.001F,
+                        left,
+                        right,
+                        up,
+                        down,
+                        u0,
+                        u1,
+                        v0,
+                        v1,
+                        shearY0,
+                        shearY1,
+                        0.1F,
+                        shadowAbgr);
+            }
+            depth = 0.03F;
+        }
+        q = appendGlyphQuadToFull(
+                full,
+                abgrs,
+                kinds,
+                perQuadRts,
+                q,
+                rt,
+                x,
+                y,
+                depth,
+                left,
+                right,
+                up,
+                down,
+                u0,
+                u1,
+                v0,
+                v1,
+                shearY0,
+                shearY1,
+                thick,
+                mainAbgr);
+        if (bold) {
+            q = appendGlyphQuadToFull(
+                    full,
+                    abgrs,
+                    kinds,
+                    perQuadRts,
+                    q,
+                    rt,
+                    x + boldOffset,
+                    y,
+                    depth + 0.001F,
+                    left,
+                    right,
+                    up,
+                    down,
+                    u0,
+                    u1,
+                    v0,
+                    v1,
+                    shearY0,
+                    shearY1,
+                    0.1F,
+                    mainAbgr);
+        }
+        return q;
+    }
+
+    private static int appendGlyphQuadToFull(
+            float[] full,
+            int[] abgrs,
+            byte[] kinds,
+            @Nullable RenderType[] perQuadRts,
+            int q,
+            @Nullable RenderType rt,
+            float x,
+            float y,
+            float z,
+            float left,
+            float right,
+            float up,
+            float down,
+            float u0,
+            float u1,
+            float v0,
+            float v1,
+            float shearY0,
+            float shearY1,
+            float thick,
+            int abgr) {
+        float x0 = x + left;
+        float x1 = x + right;
+        int off = q * 11;
+        full[off] = x0 + shearY0 - thick;
+        full[off + 1] = x0 + shearY1 - thick;
+        full[off + 2] = x1 + shearY1 + thick;
+        full[off + 3] = x1 + shearY0 + thick;
+        full[off + 4] = y + up - thick;
+        full[off + 5] = y + down + thick;
+        full[off + 6] = z;
+        full[off + 7] = u0;
+        full[off + 8] = u1;
+        full[off + 9] = v0;
+        full[off + 10] = v1;
+        abgrs[q] = abgr;
+        kinds[q] = 0;
+        if (perQuadRts != null) {
+            perQuadRts[q] = rt;
+        }
+        return q + 1;
+    }
+
+    private static int appendEffectToFullBatch(
+            float[] full,
+            int[] abgrs,
+            byte[] kinds,
+            @Nullable RenderType[] perQuadRts,
+            int q,
+            @Nullable RenderType rt,
+            BakedSheetGlyphFastAccess g,
+            float x0,
+            float y0,
+            float x1,
+            float y1,
+            float offset,
+            float z,
+            int abgr) {
+        int off = q * 11;
+        full[off] = x0 + offset;
+        full[off + 1] = x0 + offset;
+        full[off + 2] = x1 + offset;
+        full[off + 3] = x1 + offset;
+        full[off + 4] = y0 + offset;
+        full[off + 5] = y1 + offset;
+        full[off + 6] = z;
+        full[off + 7] = g.ijwfps$u0();
+        full[off + 8] = g.ijwfps$u1();
+        full[off + 9] = g.ijwfps$v0();
+        full[off + 10] = g.ijwfps$v1();
+        abgrs[q] = abgr;
+        kinds[q] = 1;
+        if (perQuadRts != null) {
+            perQuadRts[q] = rt;
+        }
+        return q + 1;
     }
 
     public static int computeTextColor(int baseColor, TextColor styleColor) {

@@ -3,6 +3,8 @@ package com.ijwfps.mixin.d6_entities.sodium_entity_batch;
 import com.ijwfps.bridge.render.DirectBufferBuilderAccess;
 import com.ijwfps.bridge.render.IjwfpsSodiumEntityBatch;
 import com.ijwfps.core.render.RenderThreadStack;
+import com.ijwfps.core.render.SodiumEntityCuboidBatchEmitter;
+import com.ijwfps.engine.entity.EntityFastPathConfig;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.caffeinemc.mods.sodium.api.vertex.buffer.VertexBufferWriter;
 import net.caffeinemc.mods.sodium.api.vertex.format.common.EntityVertex;
@@ -14,9 +16,9 @@ import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
 /**
- * Eliminates {@code MemoryStack.stackPush()} ({@code ThreadLocalMap.getEntry()} -> 10.7% Render CPU
- * in {@code villager_entities}) inside Sodium's {@link EntityRenderer#renderCuboid} and writes directly
- * into {@code ByteBufferBuilder} when targeting raw {@code BufferBuilder} with {@code EntityVertex.FORMAT}.
+ * Eliminates {@code MemoryStack.stackPush()} inside Sodium's {@link EntityRenderer#renderCuboid}
+ * and registers the C2-inlined {@link SodiumEntityCuboidBatchEmitter} ({@code V5-RFC-013}) on
+ * {@link IjwfpsSodiumEntityBatch} for direct {@code ByteBufferBuilder} batch emission.
  */
 @Mixin(value = EntityRenderer.class, remap = false)
 public abstract class SodiumEntityRendererFastMixin {
@@ -32,17 +34,21 @@ public abstract class SodiumEntityRendererFastMixin {
     }
 
     static {
-        IjwfpsSodiumEntityBatch.register((ptr, pose, cuboids, count, abgrColor, overlay, light) -> {
-            prepareNormalsIfChanged(pose);
-            for (int i = 0; i < count; i++) {
-                ModelCuboid cuboid = cuboids[i];
-                if (cuboid != null) {
-                    prepareVertices(pose, cuboid, abgrColor);
-                    int written = emitQuads(ptr, cuboid, overlay, light);
-                    ptr += (long) written * 36L;
+        if (EntityFastPathConfig.isEnabled()) {
+            IjwfpsSodiumEntityBatch.register(SodiumEntityCuboidBatchEmitter::emitAll);
+        } else {
+            IjwfpsSodiumEntityBatch.register((ptr, pose, cuboids, count, abgrColor, overlay, light) -> {
+                prepareNormalsIfChanged(pose);
+                for (int i = 0; i < count; i++) {
+                    ModelCuboid cuboid = cuboids[i];
+                    if (cuboid != null) {
+                        prepareVertices(pose, cuboid, abgrColor);
+                        int written = emitQuads(ptr, cuboid, overlay, light);
+                        ptr += (long) written * 36L;
+                    }
                 }
-            }
-        });
+            });
+        }
     }
 
     /**
@@ -62,18 +68,16 @@ public abstract class SodiumEntityRendererFastMixin {
             if (faceVertexCount == 0) {
                 return;
             }
-            prepareVertices(matrices, cuboid, color);
-            prepareNormalsIfChanged(matrices);
             long directPtr = direct.ijwfps$reserveRawDirect(faceVertexCount, EntityVertex.FORMAT);
             if (directPtr != 0L) {
+                prepareVertices(matrices, cuboid, color);
+                prepareNormalsIfChanged(matrices);
                 emitQuads(directPtr, cuboid, overlay, light);
                 return;
             }
-        } else {
-            prepareVertices(matrices, cuboid, color);
-            prepareNormalsIfChanged(matrices);
         }
-
+        prepareVertices(matrices, cuboid, color);
+        prepareNormalsIfChanged(matrices);
         MemoryStack stack = RenderThreadStack.acquireStack();
         int sp = stack.getPointer();
         try {
